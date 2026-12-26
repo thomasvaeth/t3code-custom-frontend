@@ -1,0 +1,148 @@
+# T3 Code Custom Frontend
+
+Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3's UI. T3 loads the combined build from `dist/`.
+
+[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it.
+
+## Build and load
+
+The build targets **T3 Code 0.1.18**. Use Node 26.15.1, Vite+ 1.9.0, and pnpm 12.26.0 on macOS or Linux. Put `vp` on your PATH or set `T3_VP_BIN` to its absolute path.
+
+```sh
+./scripts/build-frontend.sh
+```
+
+The script downloads the pinned T3 source by default. To build from an existing local T3 checkout, pass its path. The checkout must contain the commit pinned in [the build script](scripts/build-frontend.sh). The build uses a Git archive of that commit and ignores working-tree edits.
+
+```sh
+./scripts/build-frontend.sh /path/to/t3code
+```
+
+In T3 Code, choose **View → Use Custom Frontend…**, select the gitignored `dist/` folder, and click **Trust and Use**. Each successful build replaces the folder, including stale assets. A failed build leaves the previous output available. The script stages T3's source in the system temp directory and removes it on exit by default. Choose **View → Restore Bundled Frontend** to switch back. [T3 custom frontend docs](https://t3.codes/docs/custom-frontends)
+
+## Project layout
+
+```text
+frontend/
+  features/
+    persistent-agents/
+      index.ts              Exports used by sidebar integration
+      agentName.ts          Agent thread title rules
+      agentSetup.ts         Default model, setup message, and notes file location
+      sidebarThreads.ts     Thread selection and ordering
+      hooks/                Agent creation, grid state, work thread drafts, groups, and handoffs
+      avatars/              Avatar images, animations, and saved choices
+      components/           React components and colocated browser tests
+    sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
+    right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
+  integration/
+    sidebar.tsx             Composes the features used by T3's sidebar
+    sidebar.browser.test.tsx  Tests T3's sidebar with the patch applied
+patches/                    Changes to T3 source for the pinned version
+scripts/                    Build entry point
+dist/                       Generated frontend selected in T3
+```
+
+## Add a frontend feature
+
+1. Add a directory under `frontend/features/` for its code, assets, and tests. Export what T3 needs from the feature's `index.ts`.
+2. Connect it to T3 in the [patch](#change-the-patch). If one import is enough, import the feature directly, as T3's right panel files do. If a part of T3 combines several features, compose them in an integration module, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
+3. Keep feature behavior in the feature directory and use the patch only for the connection. For example, the patch adds the **Collapsible sidebar headings** row to Labs and registers it in settings search.
+4. Run the build to bundle the features together. The script applies the patch for the pinned version to the staged T3 source and copies `frontend/` to `apps/web/src/custom/`.
+
+## Change the patch
+
+Edit the patch through a T3 checkout instead of by hand. These commands add a separate worktree at the pinned version, so your own checkout stays as it is.
+
+```sh
+custom=/path/to/t3code-custom-frontend
+cd /path/to/t3code
+git worktree add --detach ../t3-patch v0.1.18
+cd ../t3-patch
+git apply "$custom/patches/t3-v0.1.18.patch"
+```
+
+Edit the T3 files in `t3-patch`, then save the result. If you add a new file there, run `git add -N <file>` first, or the patch leaves it out.
+
+```sh
+git diff HEAD --full-index > "$custom/patches/t3-v0.1.18.patch"
+```
+
+Keep `--full-index`. It records the exact file versions that Git needs to merge the patch into a later release. Run `git worktree remove --force ../t3-patch` when you finish.
+
+## Update to a new T3 release
+
+1. Run `git fetch --tags` in your T3 checkout, then add a worktree at the new release tag as shown above.
+2. In that worktree, run `git apply --3way "$custom/patches/t3-v0.1.18.patch"`. Resolve any conflicts and run `git add -u`.
+3. If Git reports that a file doesn't exist, T3 moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
+4. Save the patch under the new version's name with the `git diff` command above, and delete the old patch.
+5. In [the build script](scripts/build-frontend.sh), set `t3_version` to the new version and `t3_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
+6. Update the version numbers in this README. T3's `package.json` lists Node and pnpm, and its `pnpm-workspace.yaml` lists Vite+.
+7. [Run the tests and type check](#test-the-custom-frontend), then build and check the features in T3 Code.
+
+## Right panel maximize
+
+Click **Maximize panel** in the right panel controls in a thread or on the Pull Requests page. The panel reopens maximized after you close it. Click **Restore panel size** before closing to reopen at the regular width. Each thread saves its own choice. The Pull Requests page forgets it when you leave the page. [Feature source](frontend/features/right-panel-maximize/index.ts)
+
+## Sidebar headings
+
+Use **Settings → Labs → Collapsible sidebar headings** to show or hide the headings. The setting is on by default. **Threads** collapses regular threads in the flat sidebar, including pinned threads, and keeps the open thread visible if it belongs to that section. With **Boring sidebar** on, **Projects** collapses project folders and leaves pinned threads visible above them. Drafts, Agents, and the existing shelves stay accessible. Each heading remembers its own expanded state on this device.
+
+## Persistent Agents
+
+Persistent Agents shows pinned agent threads as tiles in the **Agents** grid above the thread list in both sidebar layouts. The tiles replace those threads’ pinned rows and stay visible when you filter to another project. Click the **Agents** heading to collapse or expand the grid independently of **Threads** and **Projects**. When collapsed, the grid keeps the open agent’s tile visible, and **+** stays available. The heading remembers its state on this device.
+
+**Settings → Labs → Boring sidebar (group by project)** controls whether the list below uses project folders. [T3 sidebar docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md)
+
+Click **+** next to **Agents**. Enter a **Name** and **Job**, choose the **Machine** and **Model**, and leave **Default workspace** set to **No project, own folder**. T3 creates a dedicated Scratch folder. You can name the target repository later in each assignment. Select a project instead to give the agent that project's checkout as its default workspace. Machines without Scratch support require a project.
+
+**Model** defaults to Claude Opus 5.6 at Medium effort, ahead of the project's default model. If no Claude account on the machine can run it, the project's default applies. You can change the model and effort before creating the agent.
+
+A built-in **Avatar** is preselected at random for the agent's sidebar tile. You can choose a different one before creating the agent. The frontend saves your choice locally and honors the reduced-motion setting.
+
+**Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread and turns off automatic settling. If either step fails, click **Retry setup** to finish setting up the existing thread.
+
+### Durable memory
+
+Each new agent keeps its standing job, your preferences, decisions, and open work in `NOTES.md`, so they survive when T3 compacts a long thread. The setup message tells the agent to reread the file at the start of every assignment and update it when something changes. You can read and edit the file yourself.
+
+| Default workspace | Notes file |
+| --- | --- |
+| No project, own folder | `NOTES.md` in the agent's Scratch folder |
+| A project | `~/.t3-agents/<thread id>/NOTES.md` on the agent's machine, outside the repository |
+
+A project agent may need your approval to write outside its checkout, depending on the workspace's permissions. Agents created before this feature, and existing threads you rename and pin, have no notes file until you ask them to keep one.
+
+### Existing threads
+
+To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current automatic-settling setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it to rename it or use T3’s other thread actions. Remove the prefix or unpin the thread to remove the tile.
+
+### Work threads
+
+Enable **Settings → Labs → Thread groups** on the agent's machine. Hover over an agent tile to see its work threads. Ask the agent to **launch a new thread** for a task and T3 will group it with the agent. Threads launched on a linked machine can join when Thread groups is enabled there too.
+
+Use **+** in the work threads panel to start a draft in the agent's existing worktree, project checkout, or Scratch workspace. It appears under the agent when you send it. You can also open work threads from their usual sidebar locations.
+
+### Handoffs
+
+Right-click a thread in the sidebar or a work threads panel, then choose **Move to agent** and select a destination. The thread appears under the receiving agent and keeps its conversation, project, and worktree. On linked machines, both the thread and the destination agent need **Thread groups** enabled. Use **Remove from group** to unassign a work thread.
+
+Choose **Hand off with a brief** from the same menu. Choose the agent, write what you want it to do, and click **Send brief**. T3 assigns the thread first, then sends a message with a link to the work thread. The message queues if the agent is busy. If sending fails after assignment, the thread stays assigned and **Retry send** retries delivery. For example, hand an audit thread to a maintainer with the instruction “Review the overlap findings and remove only the duplicate tests.”
+
+## Test the custom frontend
+
+Build with `./scripts/build-frontend.sh --keep-staging` to keep the staged T3 source and its dependencies in the system temp directory for debugging or tests. You can pass a local T3 checkout after the flag.
+
+Set `source_dir` to the staged source path printed by the build and run these commands. The first one installs the Chromium version the browser tests use. Afterward, you can remove the stage containing that source directory to reclaim its disk space.
+
+```sh
+(
+  cd "$source_dir/apps/web" || exit 1
+  ./node_modules/.bin/playwright install chromium
+  ./node_modules/.bin/vp test run src/custom src/components/Sidebar.browser.test.tsx
+)
+```
+
+This runs the custom tests and T3's own sidebar tests. The right panel feature has no tests of its own, so check it in T3 Code after you change it.
+
+Run `./node_modules/.bin/effect-tsgo tsc -p apps/web/tsconfig.json --noEmit` from the staged source root to check types. The 0.1.18 release reports upstream diagnostics in `packages/client-runtime/src/connection/routes.ts` and `packages/shared/src/wrappedReport.ts`.

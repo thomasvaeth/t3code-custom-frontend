@@ -1,0 +1,816 @@
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import {
+  THREAD_CONTEXT_DROP_EVENT,
+  threadContextDropTargetProps,
+} from "~/components/chat/threadContextDrag";
+import Sidebar from "~/components/Sidebar";
+import { SidebarProvider } from "~/components/ui/sidebar";
+import { toastManager } from "~/components/ui/toast";
+import { useHandleNewThread } from "~/hooks/useHandleNewThread";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
+import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
+import appCss from "~/index.css?inline";
+import * as entities from "~/state/entities";
+import * as environments from "~/state/environments";
+import * as session from "~/state/session";
+import { threadEnvironment } from "~/state/threads";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { makeThreadFixture } from "~/test-fixtures";
+import { useThreadSelectionStore } from "~/threadSelectionStore";
+import type { Project } from "~/types";
+import { useUiStateStore } from "~/uiStateStore";
+import { act, render, stubGlobal } from "../../../test/render";
+import { SidebarSectionsSettingsRow } from "../features/sidebar-sections/SidebarSectionsSettingsRow";
+
+// These tests render T3's real sidebar with the patch applied. It reads app-wide state that has no
+// test provider, so they mock the same modules as T3's own Sidebar.browser.test.tsx.
+/* oxlint-disable t3code/no-mock-soup-in-tests -- T3's sidebar has no other way to receive test state */
+vi.mock("~/hooks/useHandleNewThread", { spy: true });
+vi.mock("~/hooks/useThreadRouteTarget", { spy: true });
+vi.mock("~/state/entities", { spy: true });
+vi.mock("~/state/environments", { spy: true });
+vi.mock("~/state/session", { spy: true });
+vi.mock("~/state/use-orchestration-command", { spy: true });
+vi.mock(import("~/state/server"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
+  const keybindings = compileResolvedKeybindingsConfig([
+    { key: "mod+1", command: "thread.jump.1" },
+    { key: "mod+2", command: "thread.jump.2" },
+    { key: "mod+shift+[", command: "thread.previous" },
+  ]);
+  return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
+});
+vi.mock("~/components/sidebar/SidebarChrome", () => ({
+  SidebarChromeHeader: () => null,
+  SidebarChromeFooter: () => null,
+}));
+/* oxlint-enable t3code/no-mock-soup-in-tests */
+
+function project(id: string): Project {
+  return {
+    id: ProjectId.make(id),
+    environmentId: EnvironmentId.make("local"),
+    title: id,
+    workspaceRoot: `/projects/${id}`,
+    repositoryIdentity: null,
+    defaultModelSelection: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    scripts: [],
+  };
+}
+
+function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShell {
+  return makeThreadFixture({
+    environmentId: EnvironmentId.make("local"),
+    id: ThreadId.make(`thread-${index}`),
+    projectId,
+    title: `Thread ${index}`,
+  });
+}
+
+describe("collapsible sidebar headings", () => {
+  it.each([
+    { boringSidebarEnabled: false, section: "Threads", expandedKey: "threads-expanded" },
+    { boringSidebarEnabled: true, section: "Projects", expandedKey: "projects-expanded" },
+  ])("collapses $section independently and restores its rows when disabled", async (scenario) => {
+    using stack = new DisposableStack();
+    const settings = getClientSettings();
+    const ui = useUiStateStore.getState();
+    stack.defer(() => __setClientSettingsForTests(settings));
+    stack.defer(() => useUiStateStore.setState(ui, true));
+    const expandedKey = `t3code:sidebar:${scenario.expandedKey}`;
+    for (const key of [expandedKey, "t3code:sidebar:sections-enabled"]) {
+      const previous = localStorage.getItem(key);
+      stack.defer(() =>
+        previous === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous),
+      );
+      localStorage.removeItem(key);
+    }
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: scenario.boringSidebarEnabled,
+    });
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: [],
+      sidebarExcludedEnvironmentIds: [],
+      projectExpandedById: {},
+    });
+
+    const proj = project("section-project");
+    const active = threadShell(proj.id, 0);
+    const pinned = { ...threadShell(proj.id, 1), pinnedAt: proj.createdAt };
+    const snoozed = {
+      ...threadShell(proj.id, 2),
+      snoozedAt: proj.createdAt,
+      snoozedUntil: "2099-01-01T00:00:00.000Z",
+    };
+    stack
+      .use(vi.spyOn(environments, "useConnectedEnvironmentIds"))
+      .mockReturnValue([proj.environmentId]);
+    vi.mocked(entities.useProjects).mockReturnValue([proj]);
+    vi.mocked(entities.useQuietThreadShells).mockReturnValue([active, pinned, snoozed]);
+    vi.mocked(entities.useServerConfigEnvironmentIds).mockReturnValue(
+      new Set([proj.environmentId]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+
+    await using screen = await render(
+      <SidebarProvider>
+        <SidebarSectionsSettingsRow />
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    const toggle = screen.getByRole("button", { name: new RegExp(`^${scenario.section} `) });
+    const folder = screen.getByTestId("sidebar-project-folder");
+    const activeRow = screen.getByRole("button", { name: /^Thread 0/ });
+    const pinnedRow = screen.getByRole("button", { name: /^Thread 1/ });
+    const snoozedToggle = screen.getByTestId("sidebar-snoozed-shelf-toggle");
+    const settingsSwitch = screen.getByRole("switch", { name: "Collapsible sidebar headings" });
+
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    if (scenario.boringSidebarEnabled) {
+      await expect.element(folder).toBeVisible();
+      const folderToggle = folder.getByRole("button", { name: /section-project/ }).first();
+      if (folderToggle.element().getAttribute("aria-expanded") === "false") {
+        await folderToggle.click();
+      }
+    }
+    await expect.element(activeRow).toBeVisible();
+    await expect.element(pinnedRow).toBeVisible();
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(activeRow).not.toBeInTheDocument();
+    await expect.element(folder).not.toBeInTheDocument();
+    if (scenario.boringSidebarEnabled) {
+      await expect.element(pinnedRow).toBeVisible();
+    } else {
+      await expect.element(pinnedRow).not.toBeInTheDocument();
+    }
+    await expect.element(snoozedToggle).toBeVisible();
+    expect(localStorage.getItem(expandedKey)).toBe("false");
+
+    settingsSwitch.element().focus();
+    await userEvent.keyboard(" ");
+    await expect.element(toggle).not.toBeInTheDocument();
+    await expect.element(activeRow).toBeVisible();
+    settingsSwitch.element().focus();
+    await userEvent.keyboard(" ");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect.element(activeRow).toBeVisible();
+  });
+});
+
+describe("custom persistent agents", () => {
+  function setup(
+    stack: DisposableStack,
+    {
+      grouped = true,
+      fromCrew = false,
+      secondAgent = fromCrew,
+      alreadyAssigned = false,
+    }: {
+      grouped?: boolean;
+      fromCrew?: boolean;
+      secondAgent?: boolean;
+      alreadyAssigned?: boolean;
+    } = {},
+  ) {
+    const settings = getClientSettings();
+    const ui = useUiStateStore.getState();
+    stack.defer(() => __setClientSettingsForTests(settings));
+    stack.defer(() => useUiStateStore.setState(ui, true));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
+    const home = project("crew-project");
+    const workerProject = {
+      ...project("worker-project"),
+      environmentId: EnvironmentId.make("worker-host"),
+    };
+    const group = { id: "review-crew", name: "Review" };
+    const agent = makeThreadFixture({
+      id: ThreadId.make("crew-agent"),
+      environmentId: home.environmentId,
+      projectId: home.id,
+      title: "Agent: Review",
+      pinnedAt: home.createdAt,
+      branch: "review-fixes",
+      worktreePath: "/worktrees/review",
+      group: grouped ? group : null,
+    });
+    const sourceCrew = { id: "spacing-crew", name: "Spacing" };
+    const sourceAgent = makeThreadFixture({
+      id: ThreadId.make("spacing-agent"),
+      environmentId: workerProject.environmentId,
+      projectId: workerProject.id,
+      title: "Agent: Spacing",
+      pinnedAt: workerProject.createdAt,
+      group: sourceCrew,
+    });
+    const worker = makeThreadFixture({
+      id: ThreadId.make("crew-worker"),
+      environmentId: workerProject.environmentId,
+      projectId: workerProject.id,
+      title: "Fix spacing",
+      worktreePath: "/worktrees/spacing",
+      group: fromCrew ? sourceCrew : alreadyAssigned ? group : null,
+    });
+    const groupWrite = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    const renameThread = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    const startTurn = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    const startDraft = vi.fn().mockResolvedValue(null);
+    let currentWorker = worker;
+    stack
+      .use(vi.spyOn(environments, "useConnectedEnvironmentIds"))
+      .mockReturnValue([home.environmentId, workerProject.environmentId]);
+    stack.use(vi.spyOn(entities, "readEnvironmentThreadGroupsEnabled")).mockReturnValue(true);
+    stack.use(vi.spyOn(session, "readEnvironmentScope")).mockReturnValue(true);
+    stack.use(vi.spyOn(session, "useEnvironmentScope")).mockReturnValue(true);
+    stack.use(vi.spyOn(entities, "useProjects")).mockReturnValue([home, workerProject]);
+    stack
+      .use(vi.spyOn(entities, "useQuietThreadShells"))
+      .mockReturnValue(secondAgent ? [agent, sourceAgent, worker] : [agent, worker]);
+    stack
+      .use(vi.spyOn(entities, "readThreadShell"))
+      .mockImplementation((ref) =>
+        ref.environmentId === agent.environmentId && ref.threadId === agent.id
+          ? agent
+          : ref.environmentId === worker.environmentId && ref.threadId === worker.id
+            ? currentWorker
+            : null,
+      );
+    vi.mocked(useOrchestrationCommand).mockImplementation((command) => {
+      if (command === threadEnvironment.setGroup) return groupWrite;
+      if (command === threadEnvironment.updateMetadata) return renameThread;
+      if (command === threadEnvironment.startTurn) return startTurn;
+      return vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    });
+    stack.defer(() => vi.mocked(useOrchestrationCommand).mockReset());
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(home.environmentId, home.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: startDraft,
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    stack.defer(() => vi.mocked(useHandleNewThread).mockReset());
+    return {
+      agent,
+      worker,
+      group,
+      groupWrite,
+      renameThread,
+      startTurn,
+      startDraft,
+      home,
+      workerProject,
+      updateWorker: (thread: typeof worker) => {
+        currentWorker = thread;
+      },
+    };
+  }
+
+  it.each([true, false])(
+    "keeps agent tiles separate from pinned rows with Boring Sidebar set to %s",
+    async (boringSidebarEnabled) => {
+      using stack = new DisposableStack();
+      const style = document.createElement("style");
+      style.textContent = appCss;
+      document.head.append(style);
+      stack.defer(() => style.remove());
+      const agentsExpandedKey = "t3code:sidebar:agents-expanded";
+      localStorage.removeItem(agentsExpandedKey);
+      stack.defer(() => localStorage.removeItem(agentsExpandedKey));
+      const { agent, worker, home } = setup(stack);
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled });
+      vi.mocked(entities.useQuietThreadShells).mockReturnValue([
+        agent,
+        { ...worker, pinnedAt: home.createdAt },
+      ]);
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+
+      const agents = screen.getByRole("region", { name: "Agents" });
+      const tile = agents.getByRole("button", { name: "Review", exact: true });
+      const newAgent = agents.getByRole("button", { name: "New agent", exact: true });
+      const toggle = agents
+        .getByRole("heading")
+        .getByRole("button", { name: "Agents (1)", exact: true });
+      await expect.element(tile).toBeVisible();
+      await expect.element(newAgent).toHaveAttribute("title", "New agent");
+      await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+      const addBounds = newAgent.element().getBoundingClientRect();
+      const countBounds = toggle.getByText("1", { exact: true }).element().getBoundingClientRect();
+      const chevronBounds = toggle.element().querySelector("svg")!.getBoundingClientRect();
+      expect(addBounds.right).toBeLessThan(countBounds.left);
+      expect(countBounds.right).toBeLessThan(chevronBounds.left);
+      const threadsHeading = screen.getByRole("button", { name: "Threads (1)", exact: true });
+      if (boringSidebarEnabled) {
+        await expect.element(threadsHeading).not.toBeInTheDocument();
+      } else {
+        await expect.element(threadsHeading).toBeVisible();
+        const threadsChevron = threadsHeading.element().querySelector("svg")!;
+        expect(chevronBounds.right).toBeCloseTo(threadsChevron.getBoundingClientRect().right);
+      }
+      await expect.element(screen.getByRole("button", { name: /Fix spacing/ })).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: /Agent: Review/ }))
+        .not.toBeInTheDocument();
+
+      await toggle.click();
+      await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect.element(tile).not.toBeInTheDocument();
+      expect(localStorage.getItem(agentsExpandedKey)).toBe("false");
+      await expect.element(newAgent).toBeEnabled();
+      await toggle.click();
+      await expect.element(tile).toBeVisible();
+    },
+  );
+
+  it("keeps the open Agent or Thread visible while its section is collapsed", async () => {
+    using stack = new DisposableStack();
+    const { agent, worker, home, workerProject } = setup(stack, { secondAgent: true });
+    for (const key of [
+      "t3code:sidebar:agents-expanded",
+      "t3code:sidebar:threads-expanded",
+      "t3code:sidebar:sections-enabled",
+    ]) {
+      const previous = localStorage.getItem(key);
+      stack.defer(() =>
+        previous === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous),
+      );
+      localStorage.removeItem(key);
+    }
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+    const pinned = { ...worker, pinnedAt: workerProject.createdAt };
+    const regular = threadShell(home.id, 0);
+    const threads = vi.mocked(entities.useQuietThreadShells)();
+    vi.mocked(entities.useQuietThreadShells).mockReturnValue([
+      ...threads.filter((thread) => thread !== worker),
+      pinned,
+      regular,
+    ]);
+    const openThread = (thread: EnvironmentThreadShell) =>
+      vi.mocked(useThreadRouteTarget).mockReturnValue({
+        kind: "server",
+        threadRef: scopeThreadRef(thread.environmentId, thread.id),
+      });
+    stack.defer(() => vi.mocked(useThreadRouteTarget).mockRestore());
+    openThread(agent);
+
+    const routeReveal = { observedKey: null, pendingKey: null };
+    const sidebar = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={routeReveal} />
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar());
+    const agentsToggle = screen.getByRole("button", { name: "Agents (2)", exact: true });
+    const threadsToggle = screen.getByRole("button", { name: "Threads (2)", exact: true });
+    const reviewTile = screen.getByRole("button", { name: "Review", exact: true });
+    const spacingTile = screen.getByRole("button", { name: "Spacing", exact: true });
+    const pinnedRow = screen.getByRole("button", { name: /^Fix spacing/ });
+    const regularRow = screen.getByRole("button", { name: /^Thread 0/ });
+
+    await expect.element(spacingTile).toBeVisible();
+    await agentsToggle.click();
+    await expect.element(agentsToggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(reviewTile).toHaveAttribute("aria-current", "page");
+    await expect.element(spacingTile).not.toBeInTheDocument();
+
+    openThread(pinned);
+    await screen.rerender(sidebar());
+    await expect.element(reviewTile).not.toBeInTheDocument();
+    await expect.element(regularRow).toBeVisible();
+    await threadsToggle.click();
+    await expect.element(threadsToggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(pinnedRow).toBeVisible();
+    await expect.element(regularRow).not.toBeInTheDocument();
+
+    openThread(regular);
+    await screen.rerender(sidebar());
+    await expect.element(threadsToggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(regularRow).toBeVisible();
+    await expect.element(pinnedRow).not.toBeInTheDocument();
+    await threadsToggle.click();
+    await expect.element(pinnedRow).toBeVisible();
+  });
+
+  it.each(["existing crew", "new crew", "stale assignment", "filtered crew row"] as const)(
+    "checks the real handoff menu and group write for %s",
+    async (scenario) => {
+      using stack = new DisposableStack();
+      const fromCrew = scenario === "filtered crew row";
+      const { agent, worker, group, groupWrite, renameThread, startTurn, home, updateWorker } =
+        setup(stack, { grouped: scenario !== "new crew", fromCrew });
+      if (fromCrew) {
+        useUiStateStore
+          .getState()
+          .setSidebarProjectScopeKeys([`${home.environmentId}:${home.workspaceRoot}`]);
+      }
+      using toast = vi.spyOn(toastManager, "add");
+      const showContextMenu = vi.fn(async (items: readonly ContextMenuItem[]) => {
+        const item = items.find((entry) => entry.label === "Move to agent")?.children?.[0];
+        expect(item?.label).toBe("Review");
+        if (scenario === "stale assignment") {
+          updateWorker({ ...worker, group: { id: "newer", name: "Newer" } });
+        }
+        return item!.id;
+      });
+      using _bridge = stubGlobal("desktopBridge", {
+        getClientPlatform: () => "win32",
+        showContextMenu,
+      });
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      if (fromCrew) {
+        await expect
+          .element(screen.getByRole("button", { name: /Fix spacing/ }))
+          .not.toBeInTheDocument();
+        await screen.getByRole("button", { name: "Spacing", exact: true }).hover();
+        await page
+          .getByRole("region", { name: "Spacing’s work threads" })
+          .getByRole("button", { name: "Fix spacing", exact: true })
+          .click({ button: "right" });
+      } else {
+        await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
+      }
+      await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
+      if (scenario === "stale assignment") {
+        await vi.waitFor(() =>
+          expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })),
+        );
+        expect(groupWrite).not.toHaveBeenCalled();
+      } else if (scenario === "new crew") {
+        await vi.waitFor(() => expect(groupWrite).toHaveBeenCalledTimes(2));
+        const newGroup = groupWrite.mock.calls[0]![0].input.group;
+        expect(groupWrite).toHaveBeenNthCalledWith(1, {
+          environmentId: agent.environmentId,
+          input: {
+            threadId: agent.id,
+            group: { id: expect.any(String), name: "Review" },
+            expectedGroup: null,
+          },
+        });
+        expect(groupWrite).toHaveBeenNthCalledWith(2, {
+          environmentId: worker.environmentId,
+          input: { threadId: worker.id, group: newGroup, expectedGroup: null },
+        });
+      } else {
+        await vi.waitFor(() =>
+          expect(groupWrite).toHaveBeenCalledExactlyOnceWith({
+            environmentId: worker.environmentId,
+            input: { threadId: worker.id, group, expectedGroup: worker.group ?? null },
+          }),
+        );
+      }
+      expect(renameThread).not.toHaveBeenCalled();
+      expect(startTurn).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["sent", "delivery retry", "assignment rejected", "already assigned"] as const)(
+    "hands off a brief through the sidebar when %s",
+    async (scenario) => {
+      using stack = new DisposableStack();
+      const style = document.createElement("style");
+      style.textContent = appCss;
+      document.head.append(style);
+      stack.defer(() => style.remove());
+      await page.viewport(920, 800);
+      const { agent, worker, group, groupWrite, startTurn } = setup(stack, {
+        alreadyAssigned: scenario === "already assigned",
+        secondAgent: scenario === "sent",
+      });
+      if (scenario === "delivery retry") {
+        startTurn.mockResolvedValueOnce(
+          AsyncResult.failure(Cause.fail(new Error("Send interrupted"))),
+        );
+      }
+      if (scenario === "assignment rejected") {
+        groupWrite.mockResolvedValueOnce(
+          AsyncResult.failure(Cause.fail(new Error("Group update rejected"))),
+        );
+      }
+      const showContextMenu = vi.fn(
+        async (items: readonly ContextMenuItem[]) =>
+          items.find((item) => item.label === "Hand off with a brief")?.id ?? null,
+      );
+      using _bridge = stubGlobal("desktopBridge", {
+        getClientPlatform: () => "win32",
+        getLocalEnvironmentEnabled: () => true,
+        getLocalEnvironmentBootstraps: () => [],
+        showContextMenu,
+      });
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
+      const dialog = page.getByRole("dialog", { name: "Hand off with a brief" });
+      const submit = dialog.getByRole("button", { name: "Send brief" });
+      const agentPicker = dialog.getByRole("combobox", { name: "Receiving agent" });
+      const brief = dialog.getByRole("textbox", { name: "Brief" });
+      const instructions = "Review the findings and remove duplicate tests.";
+      await expect.element(dialog.getByText(worker.title, { exact: true })).toBeVisible();
+      await expect.element(submit).toBeDisabled();
+      await brief.fill(instructions);
+      if (scenario === "sent") {
+        await expect.element(submit).toBeDisabled();
+        await agentPicker.click();
+        await page.getByRole("option", { name: /Review/ }).click();
+      }
+      expect(groupWrite).not.toHaveBeenCalled();
+      expect(startTurn).not.toHaveBeenCalled();
+      await submit.click();
+
+      if (scenario === "assignment rejected") {
+        await expect
+          .element(
+            dialog.getByRole("alert").getByText("Could not assign the work thread. Try again."),
+          )
+          .toBeVisible();
+        await expect.element(brief).toHaveValue(instructions);
+        expect(startTurn).not.toHaveBeenCalled();
+        return;
+      }
+
+      if (scenario === "delivery retry") {
+        await expect
+          .element(
+            dialog
+              .getByRole("alert")
+              .getByText(
+                "The thread is assigned. T3 Code could not confirm delivery of the brief.",
+              ),
+          )
+          .toBeVisible();
+        await expect.element(brief).toHaveValue(instructions);
+        await dialog.getByRole("button", { name: "Retry send" }).click();
+      }
+      await expect.element(dialog).not.toBeInTheDocument();
+      if (scenario === "already assigned") {
+        expect(groupWrite).not.toHaveBeenCalled();
+      } else {
+        expect(groupWrite).toHaveBeenCalledExactlyOnceWith({
+          environmentId: worker.environmentId,
+          input: { threadId: worker.id, group, expectedGroup: null },
+        });
+        expect(groupWrite).toHaveBeenCalledBefore(startTurn);
+      }
+      expect(startTurn).toHaveBeenCalledTimes(scenario === "delivery retry" ? 2 : 1);
+      expect(startTurn).toHaveBeenNthCalledWith(1, {
+        environmentId: agent.environmentId,
+        input: {
+          commandId: expect.any(String),
+          threadId: agent.id,
+          runtimeMode: agent.runtimeMode,
+          interactionMode: agent.interactionMode,
+          dispatchMode: "queue",
+          message: {
+            messageId: expect.any(String),
+            role: "user",
+            text: `[Fix spacing](t3-context://v1/thread/thread_crew-worker)\n\n${instructions}`,
+            attachments: [],
+            context: {
+              version: 1,
+              records: [
+                {
+                  version: 1,
+                  kind: "thread",
+                  contextId: "thread_crew-worker",
+                  label: worker.title,
+                  title: worker.title,
+                  environmentId: worker.environmentId,
+                  threadId: worker.id,
+                },
+              ],
+            },
+          },
+        },
+      });
+      if (scenario === "delivery retry") {
+        expect(startTurn.mock.calls[1]).toEqual(startTurn.mock.calls[0]);
+      }
+    },
+  );
+
+  it("includes a visible out-of-project agent in keyboard jumps and traversal", async () => {
+    using stack = new DisposableStack();
+    const { agent, worker, workerProject } = setup(stack);
+    useUiStateStore
+      .getState()
+      .setSidebarProjectScopeKeys([
+        `${workerProject.environmentId}:${workerProject.workspaceRoot}`,
+      ]);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(worker.environmentId, worker.id),
+    });
+    stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByRole("button", { name: "Review", exact: true })).toBeVisible();
+    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
+    await vi.waitFor(() =>
+      expect(screen.router!.state.location.pathname).toBe(`/${agent.environmentId}/${agent.id}`),
+    );
+    await userEvent.keyboard("{Control>}2{/Control}");
+    await vi.waitFor(() =>
+      expect(screen.router!.state.location.pathname).toBe(`/${worker.environmentId}/${worker.id}`),
+    );
+    await userEvent.keyboard("{Control>}1{/Control}");
+    await vi.waitFor(() =>
+      expect(screen.router!.state.location.pathname).toBe(`/${agent.environmentId}/${agent.id}`),
+    );
+  });
+
+  it("excludes agent tiles from range selection and the bulk action menu", async () => {
+    using stack = new DisposableStack();
+    const { agent, worker } = setup(stack, { secondAgent: true });
+    const selection = useThreadSelectionStore.getState();
+    selection.clearSelection();
+    stack.defer(selection.clearSelection);
+    const agentRef = scopeThreadRef(agent.environmentId, agent.id);
+    const agentKey = scopedThreadKey(agentRef);
+    const workerKey = scopedThreadKey(scopeThreadRef(worker.environmentId, worker.id));
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: agentRef });
+    stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
+    const showContextMenu = vi.fn(async (_items: readonly ContextMenuItem[]) => null);
+    using _bridge = stubGlobal("desktopBridge", {
+      getClientPlatform: () => "win32",
+      showContextMenu,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "Spacing", exact: true }))
+      .toBeVisible();
+    const workerRow = screen.getByRole("button", { name: /Fix spacing/ });
+    await workerRow.click({ modifiers: ["Shift"] });
+    expect(useThreadSelectionStore.getState().selectedThreadKeys).toEqual(new Set([workerKey]));
+
+    // A thread can become an agent after it was selected as an ordinary row.
+    await act(() =>
+      useThreadSelectionStore.setState({
+        selectedThreadKeys: new Set([agentKey, workerKey]),
+        anchorThreadKey: workerKey,
+      }),
+    );
+    await workerRow.click({ button: "right" });
+    await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
+    expect(showContextMenu.mock.calls[0]![0].find((item) => item.id === "delete")?.label).toBe(
+      "Delete (1)",
+    );
+  });
+
+  it("preserves an agent dragged directly from thread search", async () => {
+    using stack = new DisposableStack();
+    const { agent } = setup(stack);
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    await page.viewport(1000, 700);
+    await using screen = await render(
+      <>
+        <div style={{ width: 320 }}>
+          <SidebarProvider>
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </SidebarProvider>
+        </div>
+        <div
+          data-testid="agent-context-drop"
+          className="fixed top-40 right-8 z-50 size-20"
+          {...threadContextDropTargetProps()}
+        />
+      </>,
+    );
+    await screen.getByRole("combobox", { name: "Search threads" }).fill("Agent: Review");
+    const result = screen.getByRole("option", { name: /Agent: Review/ });
+    await expect.element(result).toBeVisible();
+    const target = screen.getByTestId("agent-context-drop").element();
+    const onDrop = vi.fn();
+    target.addEventListener(THREAD_CONTEXT_DROP_EVENT, onDrop);
+    stack.defer(() => target.removeEventListener(THREAD_CONTEXT_DROP_EVENT, onDrop));
+    const from = result.element().getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const list = screen.getByRole("listbox", { name: "Thread search results" }).element();
+    expect(to.left).toBeGreaterThan(list.getBoundingClientRect().right);
+    const dispatch = (node: EventTarget, type: string, bounds: DOMRect) =>
+      node.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          isPrimary: true,
+          pointerType: "mouse",
+          pointerId: 1,
+          clientX: bounds.left + bounds.width / 2,
+          clientY: bounds.top + bounds.height / 2,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+        }),
+      );
+    await act(() => {
+      dispatch(result.element(), "pointerdown", from);
+    });
+    await act(() => {
+      dispatch(document, "pointermove", to);
+    });
+    await expect
+      .element(screen.getByTestId("agent-context-drop"))
+      .toHaveAttribute("data-thread-context-over", "true");
+    await act(() => {
+      dispatch(document, "pointerup", to);
+    });
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledOnce());
+    expect(onDrop.mock.calls[0]![0].detail).toEqual([
+      scopeThreadRef(agent.environmentId, agent.id),
+    ]);
+  });
+
+  it("renames an agent from its tile with the normal thread editor", async () => {
+    using stack = new DisposableStack();
+    const { agent, renameThread } = setup(stack);
+    using _bridge = stubGlobal("desktopBridge", {
+      getClientPlatform: () => "win32",
+      showContextMenu: async (items: readonly ContextMenuItem[]) => {
+        const rename = items.find((item) => item.id === "rename");
+        expect(rename?.disabled).toBe(false);
+        return rename!.id;
+      },
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const agents = screen.getByRole("region", { name: "Agents" });
+    await agents.getByRole("button", { name: "Review", exact: true }).click({ button: "right" });
+    const name = agents.getByRole("textbox", { name: "Thread title" });
+    await name.fill("Agent: Code Review");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(renameThread).toHaveBeenCalledExactlyOnceWith({
+        environmentId: agent.environmentId,
+        input: { threadId: agent.id, title: "Agent: Code Review" },
+      }),
+    );
+  });
+
+  it("starts a crew draft in the agent's existing worktree", async () => {
+    using stack = new DisposableStack();
+    const { agent, group, startDraft } = setup(stack);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await screen.getByRole("button", { name: "Review", exact: true }).hover();
+    await page.getByRole("button", { name: "New thread under Review" }).click();
+    expect(startDraft).toHaveBeenCalledExactlyOnceWith(
+      scopeProjectRef(agent.environmentId, agent.projectId),
+      {
+        group,
+        branch: agent.branch,
+        worktreePath: agent.worktreePath,
+        envMode: "worktree",
+        startFromOrigin: false,
+      },
+    );
+  });
+});

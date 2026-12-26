@@ -1,0 +1,186 @@
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import { useGT } from "gt-react";
+import type { ReactNode } from "react";
+
+import {
+  resolveSidebarThreadStatus,
+  SIDEBAR_ACTIVE_THREAD_CLASS_NAME,
+} from "~/components/sidebar/SidebarThreadRow";
+import { CollapsibleSectionHeader } from "~/components/ui/collapsible-section-header";
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
+import { cn } from "~/lib/utils";
+import type { CrewAvailability, PersistentAgent } from "../sidebarThreads";
+import { PersistentAgentTileAvatar } from "./PersistentAgentAvatar";
+import { PersistentAgentCrew } from "./PersistentAgentCrew";
+
+export function PersistentAgentTiles({
+  agents,
+  activeThreadKey,
+  expanded,
+  onToggle,
+  createButton,
+  crewAvailability,
+  onNewCrewThread,
+  onOpen,
+  onContextMenu,
+  renderRename,
+}: {
+  readonly agents: readonly PersistentAgent[];
+  readonly activeThreadKey: string | null;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  readonly createButton: ReactNode;
+  readonly crewAvailability: (thread: EnvironmentThreadShell) => CrewAvailability;
+  readonly onNewCrewThread: (agent: PersistentAgent) => Promise<void>;
+  readonly onOpen: (threadRef: ScopedThreadRef) => void;
+  readonly onContextMenu: (
+    threadRef: ScopedThreadRef,
+    position: { x: number; y: number },
+    source: ContextMenuSource,
+    agentTile?: boolean,
+  ) => void;
+  readonly renderRename?: (threadRef: ScopedThreadRef) => ReactNode;
+}) {
+  const gt = useGT();
+  const hasAgents = agents.length > 0;
+  const visibleAgents = expanded
+    ? agents
+    : agents.filter(
+        ({ thread }) =>
+          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === activeThreadKey,
+      );
+  const heading = gt`Agents`;
+  return (
+    <section aria-label={heading} className="mb-1" data-testid="persistent-agents">
+      <header
+        className="isolate mx-0.5 grid h-8 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2"
+        data-thread-selection-safe
+      >
+        {createButton && (
+          <div
+            className={cn(
+              "z-[1] row-start-1 flex items-center justify-center",
+              hasAgents ? "col-start-2" : "col-start-4 pe-2",
+            )}
+          >
+            {createButton}
+          </div>
+        )}
+        <h2 className="col-span-full row-start-1 grid min-w-0 grid-cols-subgrid">
+          {hasAgents ? (
+            <CollapsibleSectionHeader
+              aria-label={gt`Agents (${agents.length})`}
+              className="col-span-full grid grid-cols-subgrid"
+              expanded={expanded}
+              onClick={onToggle}
+              accessory={<span className="font-normal tabular-nums">{agents.length}</span>}
+            >
+              {heading}
+            </CollapsibleSectionHeader>
+          ) : (
+            <span className="col-span-full block h-8 truncate px-2 text-xs leading-8 font-medium text-sidebar-muted-foreground">
+              {heading}
+            </span>
+          )}
+        </h2>
+      </header>
+      {visibleAgents.length > 0 && (
+        <ul className="mx-1 mt-0.5 grid grid-cols-3 gap-0.5">
+          {visibleAgents.map((agent) => {
+            const { name, thread } = agent;
+            const ref = scopeThreadRef(thread.environmentId, thread.id);
+            const key = scopedThreadKey(ref);
+            const rename = renderRename?.(ref);
+            if (rename)
+              return (
+                <li key={key} className="col-span-full flex min-w-0 items-center">
+                  {rename}
+                </li>
+              );
+            const selected = key === activeThreadKey;
+            const { topStatus } = resolveSidebarThreadStatus(
+              thread,
+              thread.lastVisitedAt ?? undefined,
+              null,
+              gt,
+            );
+            const label = topStatus ? `${name} · ${topStatus.label}` : name;
+            return (
+              <li key={key} className="min-w-0">
+                <Popover>
+                  <PopoverTrigger
+                    openOnHover
+                    delay={275}
+                    closeDelay={150}
+                    render={
+                      <button
+                        type="button"
+                        className={cn(
+                          "flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 rounded-md px-0.5 py-1 text-2xs focus-visible:outline focus-visible:outline-ring",
+                          selected
+                            ? SIDEBAR_ACTIVE_THREAD_CLASS_NAME
+                            : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                        )}
+                      />
+                    }
+                    aria-label={label}
+                    aria-current={selected ? "page" : undefined}
+                    onClick={(event) => {
+                      event.preventBaseUIHandler();
+                      onOpen(ref);
+                    }}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      onContextMenu(
+                        ref,
+                        { x: event.clientX, y: event.clientY },
+                        contextMenuSourceOf(event),
+                        true,
+                      );
+                    }}
+                    onKeyDown={openContextMenuFromKeyboard}
+                  >
+                    <span aria-hidden className="relative block w-[68%] max-w-[48px] shrink-0">
+                      <PersistentAgentTileAvatar threadRef={ref} />
+                      {topStatus && (
+                        <span
+                          className={cn(
+                            "absolute -right-1 bottom-0 size-2 rounded-full bg-current ring-2 ring-sidebar",
+                            topStatus.className,
+                          )}
+                        />
+                      )}
+                    </span>
+                    <span dir="auto" className="w-full truncate text-center leading-3">
+                      {name}
+                    </span>
+                  </PopoverTrigger>
+                  <PopoverPopup
+                    aria-label={gt`${name}’s work threads`}
+                    side="right"
+                    align="start"
+                    width="sm"
+                    padding="compact"
+                  >
+                    <PersistentAgentCrew
+                      agent={agent}
+                      availability={crewAvailability(thread)}
+                      activeThreadKey={activeThreadKey}
+                      onOpen={onOpen}
+                      onContextMenu={onContextMenu}
+                      onNewThread={onNewCrewThread}
+                    />
+                  </PopoverPopup>
+                </Popover>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
