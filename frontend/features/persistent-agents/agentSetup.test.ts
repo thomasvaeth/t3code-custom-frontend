@@ -4,7 +4,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
 import { deriveProviderInstanceEntries } from "~/providerInstances";
-import { agentSetupMessage, defaultAgentModel } from "./agentSetup";
+import { agentSetupMessage, defaultAgentModel, scheduledCheckPrompt } from "./agentSetup";
 
 function provider(
   driver: string,
@@ -62,15 +62,28 @@ it("has no default when Claude is disabled or does not offer the model", () => {
   expect(defaultAgentModel(entries)).toBeNull();
 });
 
+const agent = { name: "Design", threadId: ThreadId.make("t-1") };
+const job = "Never rename tokens.";
+
 it("keeps notes in an agent's own folder, or outside the repository for a project agent", () => {
-  const agent = { name: "Design", job: "Never rename tokens.", threadId: ThreadId.make("t-1") };
-  const scratch = agentSetupMessage({ ...agent, ownFolder: true });
-  const project = agentSetupMessage({ ...agent, ownFolder: false });
+  const scratch = agentSetupMessage({ ...agent, job, ownFolder: true, scheduled: false });
+  const project = agentSetupMessage({ ...agent, job, ownFolder: false, scheduled: false });
   expect(scratch).toContain("NOTES.md in this thread’s own folder");
   expect(scratch).not.toContain("~/.t3-agents");
   expect(project).toContain("~/.t3-agents/t-1/NOTES.md, outside the repository");
   for (const message of [scratch, project]) {
-    expect(message).toContain(agent.job);
+    expect(message).toContain(job);
     expect(message).toContain("Reread the file at the start of every assignment");
+    expect(message).not.toContain("schedule");
+  }
+});
+
+it("links an agent and its scheduled checks through the same notes", () => {
+  const setup = agentSetupMessage({ ...agent, job, ownFolder: false, scheduled: true });
+  const check = scheduledCheckPrompt({ ...agent, ownFolder: false });
+  for (const message of [setup, check]) {
+    expect(message).toContain("~/.t3-agents/t-1/NOTES.md");
+    expect(message).toContain("“Open reports”");
+    expect(message).toMatch(/Never post.+ as me/);
   }
 });

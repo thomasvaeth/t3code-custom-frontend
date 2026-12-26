@@ -745,19 +745,14 @@ describe("custom persistent agents", () => {
           buttons: type === "pointerup" ? 0 : 1,
         }),
       );
+    // T3 cancels a drag when the window resizes, and the resize above can arrive late. Sending the
+    // whole drag at once leaves no gap for it.
     await act(() => {
       dispatch(result.element(), "pointerdown", from);
-    });
-    await act(() => {
       dispatch(document, "pointermove", to);
-    });
-    await expect
-      .element(screen.getByTestId("agent-context-drop"))
-      .toHaveAttribute("data-thread-context-over", "true");
-    await act(() => {
       dispatch(document, "pointerup", to);
     });
-    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledOnce());
+    expect(onDrop).toHaveBeenCalledOnce();
     expect(onDrop.mock.calls[0]![0].detail).toEqual([
       scopeThreadRef(agent.environmentId, agent.id),
     ]);

@@ -1,5 +1,5 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -60,4 +60,56 @@ it("keeps work threads open when moving from the agent tile into the popup", asy
   await expect.element(workThreads).toBeVisible();
   await tile.click();
   expect(onOpen).toHaveBeenCalledExactlyOnceWith(scopeThreadRef(agent.environmentId, agent.id));
+});
+
+it("keeps an unread report marked through later checks, until the agent is opened", async () => {
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.removeItem("t3code:persistent-agent-unread"));
+  const inbox = makeThreadFixture({ id: ThreadId.make("inbox"), title: "Agent: Inbox" });
+  const nine = "2026-01-05T09:00:00.000Z";
+  const noon = "2026-01-05T12:00:00.000Z";
+  const report = { status: "completed", at: "2026-01-05T10:00:00.000Z", quiet: false } as const;
+  const nothingNew = { status: "completed", at: "2026-01-05T10:30:00.000Z", quiet: true } as const;
+  const stopped = { status: "interrupted", at: "2026-01-05T11:00:00.000Z", quiet: false } as const;
+  const show = (
+    latest: typeof report | typeof nothingNew | typeof stopped,
+    lastVisitedAt: string,
+  ) =>
+    render(
+      <PersistentAgentTiles
+        agents={[
+          {
+            name: "Inbox",
+            crew: [],
+            thread: {
+              ...inbox,
+              lastVisitedAt,
+              latestRun: {
+                runId: RunId.make(latest.at),
+                status: latest.status,
+                requestedAt: null,
+                startedAt: null,
+                completedAt: latest.at,
+                assistantMessageId: null,
+              },
+              source: { ...inbox.source, latestRunQuiet: latest.quiet },
+            },
+          },
+        ]}
+        activeThreadKey={null}
+        expanded
+        onToggle={() => {}}
+        createButton={null}
+        crewAvailability={() => "ready"}
+        onOpen={() => {}}
+        onContextMenu={() => {}}
+        onNewCrewThread={async () => {}}
+      />,
+    );
+  for (const latest of [report, nothingNew, stopped]) {
+    await using unread = await show(latest, nine);
+    await expect.element(unread.getByRole("button", { name: "Inbox · Done" })).toBeVisible();
+  }
+  await using opened = await show(stopped, noon);
+  await expect.element(opened.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
 });

@@ -13,6 +13,7 @@ import { CollapsibleSectionHeader } from "~/components/ui/collapsible-section-he
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
+import { useUnreadReplies } from "../hooks/useUnreadReplies";
 import type { CrewAvailability, PersistentAgent } from "../sidebarThreads";
 import { PersistentAgentTileAvatar } from "./PersistentAgentAvatar";
 import { PersistentAgentCrew } from "./PersistentAgentCrew";
@@ -46,6 +47,7 @@ export function PersistentAgentTiles({
   readonly renderRename?: (threadRef: ScopedThreadRef) => ReactNode;
 }) {
   const gt = useGT();
+  const unreadReplies = useUnreadReplies(agents);
   const hasAgents = agents.length > 0;
   const visibleAgents = expanded
     ? agents
@@ -102,12 +104,15 @@ export function PersistentAgentTiles({
                 </li>
               );
             const selected = key === activeThreadKey;
-            const { topStatus } = resolveSidebarThreadStatus(
-              thread,
-              thread.lastVisitedAt ?? undefined,
-              null,
-              gt,
-            );
+            const lastVisitedAt = thread.lastVisitedAt ?? undefined;
+            const topStatus =
+              resolveSidebarThreadStatus(thread, lastVisitedAt, null, gt).topStatus ??
+              (unreadReplies.has(key)
+                ? {
+                    label: gt({ context: "thread status" })`Done`,
+                    className: "text-success-foreground",
+                  }
+                : null);
             const label = topStatus ? `${name} · ${topStatus.label}` : name;
             return (
               <li key={key} className="min-w-0">

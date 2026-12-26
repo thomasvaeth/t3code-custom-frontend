@@ -28,9 +28,10 @@ frontend/
     persistent-agents/
       index.ts              Exports used by sidebar integration
       agentName.ts          Agent thread title rules
-      agentSetup.ts         Default model, setup message, and notes file location
+      agentSetup.ts         Default model, setup and check prompts, and notes file location
+      agentSchedule.ts      Check times, the hours script, and supported machines
       sidebarThreads.ts     Thread selection and ordering
-      hooks/                Agent creation, grid state, work thread drafts, groups, and handoffs
+      hooks/                Agent creation, grid state, unread replies, work thread drafts, groups, and handoffs
       avatars/              Avatar images, animations, and saved choices
       components/           React components and colocated browser tests
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
@@ -100,18 +101,38 @@ Click **+** next to **Agents**. Enter a **Name** and **Job**, choose the **Machi
 
 A built-in **Avatar** is preselected at random for the agent's sidebar tile. You can choose a different one before creating the agent. The frontend saves your choice locally and honors the reduced-motion setting.
 
-**Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread and turns off automatic settling. If either step fails, click **Retry setup** to finish setting up the existing thread.
+Turn on **Schedule** to have the agent do its job at set times without a message from you. It's off by default. See [Schedules](#schedules).
+
+**Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread, turns off automatic settling, and saves the schedule if you set one. If one of those steps fails, click **Retry setup** to finish the existing agent, or **Leave as is** to keep it without the missing steps. If you close the dialog first, **+** brings the unfinished setup back until you reload the page.
+
+Every new agent is told never to post a comment, reply, or review on a pull request as you, even if the job or a later message asks for it, and to give you a draft instead. This is an instruction, not a permission limit. The workspace's permissions decide what the agent is able to do.
 
 ### Durable memory
 
-Each new agent keeps its standing job, your preferences, decisions, and open work in `NOTES.md`, so they survive when T3 compacts a long thread. The setup message tells the agent to reread the file at the start of every assignment and update it when something changes. You can read and edit the file yourself.
+Each new agent keeps its standing job, your preferences, decisions, and open work in `NOTES.md`, so they survive when T3 compacts a long thread. The setup message tells the agent to reread the file at the start of every assignment and update it when something changes. You can read and edit the file yourself. If you move the agent's thread to a project, the file stays where it is and the agent keeps using it. Keep that folder, even if T3's storage cleanup lists it as unused.
 
 | Default workspace | Notes file |
 | --- | --- |
 | No project, own folder | `NOTES.md` in the agent's Scratch folder |
 | A project | `~/.t3-agents/<thread id>/NOTES.md` on the agent's machine, outside the repository |
 
-A project agent may need your approval to write outside its checkout, depending on the workspace's permissions. Agents created before this feature, and existing threads you rename and pin, have no notes file until you ask them to keep one.
+A project agent, or one you moved to a project, may need your approval to write outside the checkout, depending on the workspace's permissions. Agents created before this feature, and existing threads you rename and pin, have no notes file until you ask them to keep one.
+
+### Schedules
+
+With **Schedule** on, choose how often the agent checks, on which days, and between which hours. Times use the clock on the agent's machine. The first interval check comes one interval after the schedule is saved, if that time is within the hours.
+
+Each check runs in the agent's thread as a new session, which can't see the conversation there. It reads the standing job from `NOTES.md`, covers what is new since the last check, and uses the thread's current model.
+
+- **Something to report:** The agent replies in its thread, and its tile shows an unread dot until you open it, even if later checks find nothing. For that, T3 has to be open on this device between the report and the next check. The agent also saves the report and any drafts in its notes, so you can answer later, even after more checks have run.
+- **Nothing new:** The agent is told to end the check without writing anything, which adds no dot and sends no notification. The check still uses a model turn.
+- **Sending:** During a check, the agent is told not to post or send anything at all as you, only to write drafts. Approving a draft later isn't a request to send it. This is an instruction too, not a permission limit. A check that needs your approval for something, such as a project agent saving its notes, waits for it.
+
+T3 stores the schedule as a scheduled task on the agent's thread. Open the agent and use **Automations** in the thread details card to run a check now, pause the schedule, or edit it. **Run now** ignores the hours. To change the hours of an interval schedule, edit the values at the start of its **Gate script**, such as `days=12345 from=0900 until=1700`. Day 1 is Monday and day 7 is Sunday. Write times as four digits, with `2400` for midnight, and keep the end later than the start, or no check will run. Unpinning or renaming the agent leaves its schedule running. Deleting its thread deletes the schedule too.
+
+T3 has to be running on the agent's machine. A check that comes due while the agent is busy waits its turn, so it can start after the hours end. If the machine was asleep, an overdue interval check runs when it wakes, if that is within the hours. T3 skips a once-a-day check that is more than 10 minutes late.
+
+**Schedule** works on macOS and Linux machines that run T3 Code 0.1.17 or later. To schedule an agent you already have, add a task in **Settings → Scheduled tasks** and choose the agent's thread as its **Destination**.
 
 ### Existing threads
 

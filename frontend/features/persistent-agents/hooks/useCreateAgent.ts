@@ -5,15 +5,19 @@ import { CommandId, type EnvironmentId, type ProjectId } from "@t3tools/contract
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { newMessageId, newThreadId } from "~/lib/utils";
+import { readThreadShell } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
+import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { agentPrefix } from "../agentName";
-import { agentSetupMessage } from "../agentSetup";
+import { type AgentSchedule, scheduledTaskTiming } from "../agentSchedule";
+import { agentSetupMessage, scheduledCheckPrompt } from "../agentSetup";
 import { type AvatarId, saveAvatar } from "../avatars/avatars";
 
 export interface AgentDraft {
@@ -25,23 +29,35 @@ export interface AgentDraft {
   readonly projectId: ProjectId | null;
   readonly model: ModelSelection;
   readonly runtimeMode: RuntimeMode;
+  /** null when the agent only works when asked. */
+  readonly schedule: AgentSchedule | null;
+}
+
+/** An agent whose thread exists, but whose setup failed before the end. */
+export interface UnfinishedAgent {
+  readonly ref: ScopedThreadRef;
+  readonly check: ScheduledTaskUpsertInput | null;
 }
 
 /**
- * Starts the agent's thread, pins it, and turns off automatic settling. If pinning or settling
- * fails, calling `createAgent` again finishes the existing thread instead of starting another.
+ * Starts the agent's thread, pins it, turns off automatic settling, and saves its schedule. If a step
+ * after the first fails, calling `createAgent` again finishes the existing thread instead of starting
+ * another.
  */
 export function useCreateAgent({
+  unfinished,
+  setUnfinished,
   setBusy,
   onCreated,
 }: {
+  readonly unfinished: UnfinishedAgent | null;
+  readonly setUnfinished: (agent: UnfinishedAgent | null) => void;
   readonly setBusy: (busy: boolean) => void;
   readonly onCreated: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<ScopedThreadRef | null>(null);
   // Blocks a second submit before React re-renders with the busy state.
   const inFlight = useRef(false);
   // T3 may have started the thread even when the request looked like it failed. Retrying an
@@ -60,6 +76,12 @@ export function useCreateAgent({
   const setAutoSettle = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
     reportFailure: false,
   });
+  const saveSchedule = useOrchestrationCommand(serverEnvironment.upsertScheduledTask, {
+    reportFailure: false,
+  });
+  const enableSchedule = useOrchestrationCommand(serverEnvironment.setScheduledTaskEnabled, {
+    reportFailure: false,
+  });
 
   async function startThread({
     name,
@@ -69,7 +91,8 @@ export function useCreateAgent({
     projectId,
     model,
     runtimeMode,
-  }: AgentDraft) {
+    schedule,
+  }: AgentDraft): Promise<UnfinishedAgent> {
     const ownFolder = projectId === null;
     let targetId = projectId;
     if (targetId === null) {
@@ -77,7 +100,7 @@ export function useCreateAgent({
       if (scratch._tag !== "Success") throw squashAtomCommandFailure(scratch);
       targetId = scratch.value.id;
     }
-    const agent = { name, job, ownFolder };
+    const agent = { name, job, ownFolder, scheduled: schedule !== null };
     const key = JSON.stringify([environmentId, targetId, agent, model, runtimeMode]);
     if (attempted.current?.key !== key) {
       attempted.current = {
@@ -116,22 +139,42 @@ export function useCreateAgent({
     if (result._tag !== "Success") throw squashAtomCommandFailure(result);
     const ref = scopeThreadRef(environmentId, threadId);
     saveAvatar(ref, avatar);
-    return ref;
+    if (!schedule) return { ref, check: null };
+    // The checks need the full path, because the folder stays behind if the thread moves to a project.
+    const folder =
+      "projection" in result.value ? result.value.projection.thread.worktreePath : null;
+    return {
+      ref,
+      check: {
+        // T3 derives the task's ID from this one, so a retry updates the task instead of adding another.
+        commandId: CommandId.make(`persistent-agent-schedule-${threadId}`),
+        title: gt`${name}: scheduled check`,
+        prompt: scheduledCheckPrompt({ name, threadId, ownFolder, folder }),
+        enabled: true,
+        ...scheduledTaskTiming(schedule),
+        projectId: targetId,
+        threadId,
+        threadMode: "fresh_session",
+        workspaceStrategy: { type: "root" },
+        modelSelection: model,
+        runtimeMode,
+        interactionMode: "default",
+        creationSource: "web",
+      },
+    };
   }
 
   /** `draft` is null while the form is incomplete, which only matters before the thread exists. */
   async function createAgent(draft: AgentDraft | null) {
-    if (inFlight.current || (!created && !draft)) return;
+    if (inFlight.current || (!unfinished && !draft)) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    let agent = unfinished;
     try {
-      let ref = created;
-      if (!ref && draft) {
-        ref = await startThread(draft);
-        setCreated(ref);
-      }
-      if (!ref) return;
+      if (!agent && draft) agent = await startThread(draft);
+      if (!agent) return;
+      const { ref, check } = agent;
       const target = { environmentId: ref.environmentId, input: { threadId: ref.threadId } };
       const pin = await pinThread(target);
       if (pin._tag !== "Success") {
@@ -143,14 +186,34 @@ export function useCreateAgent({
         setError(gt`The agent is pinned. Retry to turn off automatic settling.`);
         return;
       }
+      if (check) {
+        // An unfinished agent may have moved to another project since.
+        const projectId = readThreadShell(ref)?.projectId ?? check.projectId;
+        const { environmentId, threadId } = ref;
+        // The reply to an earlier save may have been lost. T3 detaches that schedule from its thread if
+        // `projectId` is out of date, so a retry saves it paused and only turns on an attached one.
+        const input = { ...check, projectId, enabled: !unfinished };
+        const saved = await saveSchedule({ environmentId, input });
+        let task = saved._tag === "Success" ? saved.value.task : null;
+        if (task?.threadId === threadId && !task.enabled) {
+          const on = await enableSchedule({ environmentId, input: { id: task.id, enabled: true } });
+          task = on._tag === "Success" ? on.value.task : null;
+        }
+        if (task?.threadId !== threadId) {
+          setError(gt`The agent is ready, but its schedule isn’t. Retry to finish setup.`);
+          return;
+        }
+      }
+      agent = null;
       onCreated(ref);
     } catch (cause) {
       setError(thrownErrorMessage(cause, messages) ?? gt`Could not finish adding the agent.`);
     } finally {
+      setUnfinished(agent);
       setBusy(false);
       inFlight.current = false;
     }
   }
 
-  return { createAgent, isCreated: created !== null, error, clearError: () => setError(null) };
+  return { createAgent, error, clearError: () => setError(null) };
 }

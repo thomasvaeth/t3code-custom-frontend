@@ -41,9 +41,11 @@ import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "~/state/server";
 import { persistentAgentName } from "../agentName";
+import { type AgentSchedule, scheduleProblem, supportsAgentSchedules } from "../agentSchedule";
 import { defaultAgentModel } from "../agentSetup";
 import { AVATAR_IDS, AVATARS, randomAvatar } from "../avatars/avatars";
-import { type AgentDraft, useCreateAgent } from "../hooks/useCreateAgent";
+import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "../hooks/useCreateAgent";
+import { AgentScheduleFields } from "./AgentScheduleFields";
 import { PersistentAgentAvatar } from "./PersistentAgentAvatar";
 
 interface AgentProps {
@@ -57,6 +59,8 @@ export function CreatePersistentAgent(props: AgentProps) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unfinished, setUnfinished] = useState<UnfinishedAgent | null>(null);
+  const label = unfinished ? gt`Finish agent setup` : gt`New agent`;
   return (
     <Dialog
       open={open}
@@ -66,12 +70,22 @@ export function CreatePersistentAgent(props: AgentProps) {
     >
       <DialogTrigger
         render={<Button type="button" size="icon-tiny" variant="ghost-muted" />}
-        aria-label={gt`New agent`}
-        title={gt`New agent`}
+        aria-label={label}
+        title={label}
       >
         <PlusIcon aria-hidden />
       </DialogTrigger>
-      {open && <AgentForm {...props} busy={busy} setBusy={setBusy} close={() => setOpen(false)} />}
+      {/* A form whose agent is unfinished outlives the closed dialog, so the retry isn't lost. */}
+      {(open || unfinished) && (
+        <AgentForm
+          {...props}
+          busy={busy}
+          setBusy={setBusy}
+          unfinished={unfinished}
+          setUnfinished={setUnfinished}
+          close={() => setOpen(false)}
+        />
+      )}
     </Dialog>
   );
 }
@@ -83,10 +97,14 @@ function AgentForm({
   onCreated,
   busy,
   setBusy,
+  unfinished,
+  setUnfinished,
   close,
 }: AgentProps & {
   busy: boolean;
   setBusy: (value: boolean) => void;
+  unfinished: UnfinishedAgent | null;
+  setUnfinished: (agent: UnfinishedAgent | null) => void;
   close: () => void;
 }) {
   const gt = useGT();
@@ -97,6 +115,7 @@ function AgentForm({
   const machineId = useId();
   const projectId = useId();
   const nameInput = useRef<HTMLInputElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState(randomAvatar);
   const [job, setJob] = useState("");
@@ -106,7 +125,10 @@ function AgentForm({
   // An empty string denotes Scratch. null lets the machine supply the initial choice.
   const [projectValue, setProjectValue] = useState<string | null>(null);
   const [picked, setPicked] = useState<ModelSelection | null>(null);
-  const { createAgent, isCreated, error, clearError } = useCreateAgent({
+  const [schedule, setSchedule] = useState<AgentSchedule | null>(null);
+  const { createAgent, error, clearError } = useCreateAgent({
+    unfinished,
+    setUnfinished,
     setBusy,
     onCreated: (ref) => {
       close();
@@ -149,8 +171,10 @@ function AgentForm({
       ? initial
       : server && resolveProjectDefaultProviderModelSelection(providers, server.settings, id));
   const activeEntry = entries.find((entry) => entry.instanceId === model?.instanceId);
+  const canSchedule = server !== undefined && supportsAgentSchedules(server.environment);
+  const isUnfinished = unfinished !== null;
   const cleanName = persistentAgentName(name.trim()) ?? name.trim();
-  const locked = busy || isCreated;
+  const locked = busy || isUnfinished;
   const draft: AgentDraft | null =
     cleanName &&
     job.trim() &&
@@ -158,7 +182,8 @@ function AgentForm({
     settings &&
     (ownFolder || project) &&
     model &&
-    available(model)
+    available(model) &&
+    !(schedule && (!canSchedule || scheduleProblem(schedule)))
       ? {
           name: cleanName,
           job: job.trim(),
@@ -167,6 +192,7 @@ function AgentForm({
           projectId: id,
           model,
           runtimeMode: settings.defaultRuntimeMode,
+          schedule,
         }
       : null;
   const scratchLabel = gt`No project, own folder`;
@@ -186,7 +212,11 @@ function AgentForm({
   }
 
   return (
-    <DialogPopup initialFocus={nameInput} showCloseButton={!busy} className="max-w-md">
+    <DialogPopup
+      initialFocus={isUnfinished ? submitButton : nameInput}
+      showCloseButton={!busy}
+      className="max-w-md"
+    >
       <form
         className="flex min-h-0 flex-col"
         onSubmit={(event) => {
@@ -367,21 +397,34 @@ function AgentForm({
               <p className="text-sm text-muted-foreground">{gt`No model available on this machine.`}</p>
             )}
           </div>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
+          {server && (
+            <AgentScheduleFields
+              schedule={schedule}
+              onChange={setSchedule}
+              supported={canSchedule}
+              disabled={locked}
+            />
           )}
         </DialogPanel>
+        {error && (
+          <p role="alert" className="px-6 pt-2 pb-4 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button
             type="button"
             variant="outline"
             disabled={busy}
-            onClick={close}
-          >{gt`Cancel`}</Button>
-          <Button type="submit" disabled={busy || (!isCreated && !draft)}>
-            {busy ? gt`Adding agent…` : isCreated ? gt`Retry setup` : gt`Add agent`}
+            onClick={() => {
+              setUnfinished(null);
+              close();
+            }}
+          >
+            {isUnfinished ? gt`Leave as is` : gt`Cancel`}
+          </Button>
+          <Button ref={submitButton} type="submit" disabled={busy || (!isUnfinished && !draft)}>
+            {busy ? gt`Adding agent…` : isUnfinished ? gt`Retry setup` : gt`Add agent`}
           </Button>
         </DialogFooter>
       </form>

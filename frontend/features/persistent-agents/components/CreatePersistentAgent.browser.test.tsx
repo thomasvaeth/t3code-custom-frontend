@@ -1,17 +1,21 @@
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import * as entities from "~/state/entities";
 import * as environments from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
+import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import * as commands from "~/state/use-orchestration-command";
 import type { Project } from "~/types";
@@ -24,42 +28,58 @@ vi.mock("~/state/environments", { spy: true });
 vi.mock("~/state/use-orchestration-command", { spy: true });
 /* oxlint-enable t3code/no-mock-soup-in-tests */
 
-it.each(["scratch", "project"] as const)("creates an agent in %s", async (workspace) => {
-  using stack = new DisposableStack();
+const createdAt = "2026-01-01T00:00:00.000Z";
+const home: Project = {
+  id: ProjectId.make("agent-project"),
+  environmentId: EnvironmentId.make("local"),
+  title: "agent-project",
+  workspaceRoot: "/projects/agent-project",
+  repositoryIdentity: null,
+  defaultModelSelection: null,
+  createdAt,
+  updatedAt: createdAt,
+  scripts: [],
+};
+const instanceId = ProviderInstanceId.make("codex");
+const schedules = { scheduledTaskThreadModes: true, scheduledTaskGateScripts: true };
+const isScheduledTask = Schema.is(ScheduledTaskUpsertInput);
+
+const laptop = { capabilities: schedules, platform: { os: "darwin" } };
+
+/** Opens the dialog on the laptop with a name and job filled in. `desktop` adds a second machine. */
+async function openDialog(desktop?: object) {
+  const machines = [{ id: home.environmentId, label: "Laptop", environment: laptop as object }];
+  if (desktop) {
+    machines.push({
+      id: EnvironmentId.make("desktop"),
+      label: "Desktop",
+      environment: desktop,
+    });
+  }
+  await using stack = new AsyncDisposableStack();
   await page.viewport(920, 800);
-  const createdAt = "2026-01-01T00:00:00.000Z";
-  const home: Project = {
-    id: ProjectId.make("agent-project"),
-    environmentId: EnvironmentId.make("local"),
-    title: "agent-project",
-    workspaceRoot: "/projects/agent-project",
-    repositoryIdentity: null,
-    defaultModelSelection: null,
-    createdAt,
-    updatedAt: createdAt,
-    scripts: [],
-  };
-  const instanceId = ProviderInstanceId.make("codex");
-  using _configs = vi.spyOn(entities, "useServerConfigs").mockReturnValue(
-    new Map([
-      [
-        home.environmentId,
-        {
-          scratchWorkspaceRoot: "/scratch",
-          settings: {
-            ...DEFAULT_SERVER_SETTINGS,
-            defaultModelSelection: { instanceId, model: "default-model" },
-          },
-        } as EnvironmentServerConfig,
-      ],
-    ]),
+  stack.use(
+    vi.spyOn(entities, "useServerConfigs").mockReturnValue(
+      new Map(
+        machines.map(({ id, environment }) => [
+          id,
+          {
+            environment,
+            scratchWorkspaceRoot: "/scratch",
+            settings: {
+              ...DEFAULT_SERVER_SETTINGS,
+              defaultModelSelection: { instanceId, model: "default-model" },
+            },
+          } as EnvironmentServerConfig,
+        ]),
+      ),
+    ),
   );
-  using _providers = vi
-    .spyOn(environments, "useEnvironmentProvidersIgnoringCheckedAt")
-    .mockReturnValue(
-      new Map([
-        [
-          home.environmentId,
+  stack.use(
+    vi.spyOn(environments, "useEnvironmentProvidersIgnoringCheckedAt").mockReturnValue(
+      new Map(
+        machines.map(({ id }) => [
+          id,
           [
             {
               instanceId,
@@ -83,43 +103,80 @@ it.each(["scratch", "project"] as const)("creates an agent in %s", async (worksp
               skills: [],
             },
           ],
-        ],
-      ]),
-    );
+        ]),
+      ),
+    ),
+  );
+  const succeeds = () => vi.fn().mockResolvedValue(AsyncResult.success(undefined));
   const scratch = vi.fn().mockResolvedValue(AsyncResult.success({ id: ProjectId.make("scratch") }));
-  const start = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
-  const pin = vi
+  const launched = { projection: { thread: { worktreePath: "/scratch/review" } } };
+  const start = vi.fn().mockResolvedValue(AsyncResult.success(launched));
+  const pin = succeeds();
+  const keepOpen = succeeds();
+  const saveSchedule = vi
     .fn()
-    .mockResolvedValueOnce(
-      workspace === "scratch" ? { _tag: "Failure" } : AsyncResult.success(undefined),
-    )
-    .mockResolvedValue(AsyncResult.success(undefined));
-  const keepOpen = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
-  const created = vi.fn();
-  using _commands = vi.spyOn(commands, "useOrchestrationCommand").mockImplementation((command) => {
-    if (command === projectEnvironment.openScratch) return scratch;
-    if (command === threadEnvironment.startTurn) return start;
-    if (command === threadEnvironment.pin) return pin;
-    return keepOpen;
-  });
-  await using screen = await render(
-    <CreatePersistentAgent
-      machines={[{ id: home.environmentId, label: "Laptop" }]}
-      projects={[home]}
-      preferredMachine={home.environmentId}
-      onCreated={created}
-    />,
+    .mockImplementation(async ({ input }) =>
+      AsyncResult.success({ task: { id: "schedule", ...input } }),
+    );
+  const enableSchedule = vi
+    .fn()
+    .mockImplementation(async ({ input }) =>
+      AsyncResult.success({ task: { ...saveSchedule.mock.lastCall![0].input, ...input } }),
+    );
+  const created = vi.fn<(ref: ScopedThreadRef) => void>();
+  const mocks = new Map<unknown, typeof start>([
+    [projectEnvironment.openScratch, scratch],
+    [threadEnvironment.startTurn, start],
+    [threadEnvironment.pin, pin],
+    [threadEnvironment.setAutoSettle, keepOpen],
+    [serverEnvironment.upsertScheduledTask, saveSchedule],
+    [serverEnvironment.setScheduledTaskEnabled, enableSchedule],
+  ]);
+  stack.use(
+    vi
+      .spyOn(commands, "useOrchestrationCommand")
+      .mockImplementation((command) => mocks.get(command)!),
+  );
+  const screen = stack.use(
+    await render(
+      <CreatePersistentAgent
+        machines={machines}
+        projects={[home]}
+        preferredMachine={home.environmentId}
+        onCreated={created}
+      />,
+    ),
   );
   await screen.getByRole("button", { name: "New agent" }).click();
   const dialog = page.getByRole("dialog", { name: "Add agent" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Review");
   await dialog.getByRole("textbox", { name: "Job" }).fill("Review the latest changes.");
+  const opened = stack.move();
+  return {
+    dialog,
+    scratch,
+    start,
+    pin,
+    keepOpen,
+    saveSchedule,
+    enableSchedule,
+    created,
+    [Symbol.asyncDispose]: () => opened.disposeAsync(),
+  };
+}
+
+it.each(["scratch", "project"] as const)("creates an agent in %s", async (workspace) => {
+  await using form = await openDialog();
+  const { dialog, scratch, start, pin, keepOpen, saveSchedule, created } = form;
+  using stack = new DisposableStack();
   if (workspace === "project") {
     await dialog.getByText("Demogorgon", { exact: true }).click();
     await dialog.getByRole("combobox", { name: "Default workspace" }).click();
     await page.getByRole("option", { name: home.title }).click();
     await dialog.getByRole("button", { name: "Model", exact: true }).click();
     await page.getByText(/Review model/).click();
+  } else {
+    pin.mockResolvedValueOnce({ _tag: "Failure" });
   }
   await dialog.getByRole("button", { name: "Add agent" }).click();
   if (workspace === "scratch") {
@@ -149,11 +206,113 @@ it.each(["scratch", "project"] as const)("creates an agent in %s", async (worksp
     }),
   );
   expect(keepOpen).toHaveBeenCalledOnce();
+  expect(saveSchedule).not.toHaveBeenCalled();
   expect(created).toHaveBeenCalledOnce();
-  const createdRef = created.mock.calls[0]![0] as ScopedThreadRef;
-  const avatarKey = `t3code:persistent-agent-avatar:${scopedThreadKey(createdRef)}`;
+  const avatarKey = `t3code:persistent-agent-avatar:${scopedThreadKey(created.mock.calls[0]![0])}`;
   stack.defer(() => localStorage.removeItem(avatarKey));
   if (workspace === "project") {
     expect(localStorage.getItem(avatarKey)).toBe(JSON.stringify("demogorgon"));
   }
+});
+
+it("can finish the schedule after the dialog was closed and the thread was moved", async () => {
+  await using form = await openDialog();
+  const { dialog, start, saveSchedule, enableSchedule, created } = form;
+  const detached = AsyncResult.success({ task: { threadId: null, enabled: false } });
+  saveSchedule.mockResolvedValueOnce({ _tag: "Failure" }).mockResolvedValueOnce(detached);
+  enableSchedule.mockResolvedValueOnce({ _tag: "Failure" });
+  await dialog.getByRole("switch", { name: "Schedule" }).click();
+  await dialog.getByRole("button", { name: "Add agent" }).click();
+  await expect.element(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  const moved = { projectId: home.id, worktreePath: null } as EnvironmentThreadShell;
+  using _ = vi.spyOn(entities, "readThreadShell").mockReturnValue(moved);
+  await page.getByRole("button", { name: "Finish agent setup" }).click();
+  await expect.element(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Review");
+  const retry = dialog.getByRole("button", { name: "Retry setup" });
+  await expect.element(retry).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(saveSchedule).toHaveBeenCalledTimes(2));
+  await retry.click();
+  await vi.waitFor(() => expect(enableSchedule).toHaveBeenCalledOnce());
+  await retry.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  expect(start).toHaveBeenCalledOnce();
+  const { threadId } = created.mock.calls[0]![0];
+  const [first, ...retries] = saveSchedule.mock.calls.map(([save]) => save);
+  expect(first).toEqual({
+    environmentId: home.environmentId,
+    input: expect.objectContaining({
+      enabled: true,
+      projectId: "scratch",
+      threadId,
+      threadMode: "fresh_session",
+      schedule: { type: "interval", everyMs: 1_800_000 },
+      gateScript: expect.stringContaining("0900"),
+      prompt: expect.stringContaining("/scratch/review/NOTES.md"),
+    }),
+  });
+  // The same command ID keeps T3 from adding a second schedule.
+  const paused = { ...first, input: { ...first.input, projectId: home.id, enabled: false } };
+  expect(retries).toEqual([paused, paused, paused]);
+  expect(isScheduledTask(paused.input)).toBe(true);
+  expect(enableSchedule).toHaveBeenCalledTimes(2);
+  expect(enableSchedule).toHaveBeenLastCalledWith({
+    environmentId: home.environmentId,
+    input: { id: "schedule", enabled: true },
+  });
+});
+
+it("starts with a blank form after leaving an unfinished agent as it is", async () => {
+  await using form = await openDialog();
+  const { dialog, pin } = form;
+  pin.mockResolvedValue({ _tag: "Failure" });
+  await dialog.getByRole("button", { name: "Add agent" }).click();
+  await dialog.getByRole("button", { name: "Leave as is" }).click();
+  await page.getByRole("button", { name: "New agent" }).click();
+  await expect.element(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("");
+});
+
+it("sends the chosen days and time once the schedule can work", async () => {
+  await using form = await openDialog();
+  const { dialog, saveSchedule } = form;
+  const submit = dialog.getByRole("button", { name: "Add agent" });
+  await dialog.getByRole("switch", { name: "Schedule" }).click();
+  await expect.element(dialog.getByLabelText("Until")).toBeInViewport();
+  await dialog.getByLabelText("Until").fill("08:00");
+  await expect.element(submit).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "How often" }).click();
+  await page.getByRole("option", { name: "Once a day" }).click();
+  await dialog.getByLabelText("At", { exact: true }).fill("08:30");
+  await dialog.getByRole("button", { name: "Sun" }).click();
+  await dialog.getByRole("button", { name: "Fri" }).click();
+  await submit.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  const { input } = saveSchedule.mock.calls[0]![0];
+  expect(input.schedule).toEqual({
+    type: "fixed_time",
+    timeOfDay: "08:30",
+    weekdays: [1, 2, 3, 4, 0],
+  });
+  expect(input.gateScript).toBeUndefined();
+});
+
+it.each([
+  { machine: "an older server", capabilities: {}, os: "darwin" },
+  { machine: "Windows", capabilities: schedules, os: "windows" },
+])("asks to turn off a schedule that $machine can't run", async ({ capabilities, os }) => {
+  await using form = await openDialog({ capabilities, platform: { os } });
+  const { dialog } = form;
+  const schedule = dialog.getByRole("switch", { name: "Schedule" });
+  const submit = dialog.getByRole("button", { name: "Add agent" });
+  await schedule.click();
+  await dialog.getByRole("combobox", { name: "Machine" }).click();
+  await page.getByRole("option", { name: "Desktop" }).click();
+  await expect.element(dialog.getByText(/can’t run schedules/)).toBeVisible();
+  await expect.element(submit).toBeDisabled();
+  await schedule.click();
+  await expect.element(schedule).toBeDisabled();
+  await expect.element(submit).toBeEnabled();
 });
