@@ -105,7 +105,7 @@ export function WorkThreadsPanel({
       ) : (
         <p className="px-1 py-1 text-xs text-sidebar-muted-foreground">
           {availability === "disabled"
-            ? gt`Enable Thread groups in Settings → Labs on this machine to use work threads.`
+            ? gt`Enable Thread groups in Settings → Labs for the agent’s machine to use work threads.`
             : gt`No work threads yet.`}
         </p>
       )}

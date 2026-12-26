@@ -90,7 +90,9 @@ Use **Settings → Labs → Collapsible sidebar headings** to show or hide the h
 
 ## Persistent Agents
 
-Persistent Agents shows pinned agent threads as tiles in the **Agents** grid above the thread list in both sidebar layouts. The tiles replace those threads’ pinned rows and stay visible when you filter to another project. Click the **Agents** heading to collapse or expand the grid independently of **Threads** and **Projects**. When collapsed, the grid keeps the open agent’s tile visible, and **+** stays available. The heading remembers its state on this device.
+A persistent agent is a pinned T3 Code thread with a name, a standing job, and its own notes. You go back to the same agent instead of explaining the job again in every new thread.
+
+Agents appear as tiles in the **Agents** grid above the thread list in both sidebar layouts. The tiles replace those threads' pinned rows and stay visible when you filter to another project. Click the **Agents** heading to collapse or expand the grid independently of **Threads** and **Projects**. When collapsed, the grid keeps the open agent's tile visible, and **+** stays available. The heading remembers its state on this device.
 
 **Settings → Labs → Boring sidebar (group by project)** controls whether the list below uses project folders. [T3 Code sidebar docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md)
 
@@ -102,9 +104,7 @@ A built-in **Avatar** is preselected at random for the agent's sidebar tile. You
 
 Turn on **Schedule** to have the agent do its job at set times without a message from you. It's off by default. See [Schedules](#schedules).
 
-**Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread, turns off automatic settling, and saves the schedule if you set one. If one of those steps fails, click **Retry setup** to finish the existing agent, or **Leave as is** to keep it without the missing steps. If you close the dialog first, **+** brings the unfinished setup back until you reload the page.
-
-Every new agent is told never to post a comment, reply, or review on a pull request as you, even if the job or a later message asks for it, and to give you a draft instead. This is an instruction, not a permission limit. The workspace's permissions decide what the agent is able to do.
+**Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread, turns off auto-settle, and saves the schedule if you set one. If one of those steps fails, click **Retry setup** to finish the existing agent, or **Leave as is** to keep it without the missing steps. If you close the dialog first, **+** brings the unfinished setup back until you reload the page.
 
 ### Durable memory
 
@@ -125,7 +125,8 @@ Each check runs in the agent's thread as a new session, which can't see the conv
 
 - **Something to report:** The agent replies in its thread, and its tile shows an unread dot until you open it, even if later checks find nothing. For that, T3 Code has to be open on this device between the report and the next check. The agent also saves the report and any drafts in its notes, so you can answer later, even after more checks have run.
 - **Nothing new:** The agent is told to end the check without writing anything, which adds no dot and sends no notification. The check still uses a model turn.
-- **Sending:** During a check, the agent is told not to post or send anything at all as you, only to write drafts. Approving a draft later isn't a request to send it. This is an instruction too, not a permission limit. A check that needs your approval for something, such as a project agent saving its notes, waits for it.
+- **Sending:** During a check, the agent is told to write drafts and never post or send anything as you, even if its job asks for it. Approving a draft later isn't a request to send it. This covers checks only. If the agent shouldn't post as you in its conversation either, say so in its job.
+- **Permissions:** These are instructions, not permission limits. The workspace's permissions decide what the agent is able to do. A check that needs your approval for something, such as a project agent saving its notes, waits for it.
 
 T3 Code stores the schedule as a scheduled task on the agent's thread. Open the agent and use **Automations** in the thread details card to run a check now, pause the schedule, or edit it. **Run now** ignores the hours. To change the hours of an interval schedule, edit the values at the start of its **Gate script**, such as `days=12345 from=0900 until=1700`. Day 1 is Monday and day 7 is Sunday. Write times as four digits, with `2400` for midnight, and keep the end later than the start, or no check will run. Unpinning or renaming the agent leaves its schedule running. Deleting its thread deletes the schedule too.
 
@@ -135,7 +136,7 @@ T3 Code has to be running on the agent's machine. A check that comes due while t
 
 ### Existing threads
 
-To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current automatic-settling setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it to rename it or use T3 Code’s other thread actions. Remove the prefix or unpin the thread to remove the tile.
+To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current auto-settle setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it to rename it or use T3 Code's other thread actions. Remove the prefix or unpin the thread to remove the tile.
 
 ### Work threads
 
@@ -145,9 +146,9 @@ Use **+** in the work threads panel to start a draft in the agent's existing wor
 
 ### Handoffs
 
-Right-click a thread in the sidebar or a work threads panel, then choose **Move to agent** and select a destination. The thread appears under the receiving agent and keeps its conversation, project, and worktree. On linked machines, both the thread and the destination agent need **Thread groups** enabled. Use **Remove from group** to unassign a work thread.
+Right-click a thread in the sidebar or a work threads panel, then choose **Move to agent** and select an agent. The thread appears under that agent and keeps its conversation, project, and worktree. On linked machines, both the thread and the agent need **Thread groups** enabled. Use **Remove from group** to take a work thread away from its agent.
 
-Choose **Hand off with a brief** from the same menu. Choose the agent, write what you want it to do, and click **Send brief**. T3 Code assigns the thread first, then sends a message with a link to the work thread. The message queues if the agent is busy. If sending fails after assignment, the thread stays assigned and **Retry send** retries delivery. For example, hand an audit thread to a maintainer with the instruction “Review the overlap findings and remove only the duplicate tests.”
+Choose **Hand off with a brief** from the same menu. Choose the agent, write what you want it to do, and click **Send brief**. T3 Code moves the thread first, then sends a message with a link to it. The message queues if the agent is busy. If sending fails after the move, the thread stays with the agent and **Retry send** retries delivery. For example, hand an audit thread to a maintainer with the instruction "Review the overlap findings and remove only the duplicate tests."
 
 ## Test the custom frontend
 

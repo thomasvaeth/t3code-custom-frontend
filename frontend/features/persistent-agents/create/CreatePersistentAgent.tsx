@@ -60,7 +60,7 @@ export function CreatePersistentAgent(props: AgentProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unfinished, setUnfinished] = useState<UnfinishedAgent | null>(null);
-  const label = unfinished ? gt`Finish agent setup` : gt`New agent`;
+  const label = unfinished ? gt`Finish agent setup` : gt`Add agent`;
   return (
     <Dialog
       open={open}
@@ -79,6 +79,7 @@ export function CreatePersistentAgent(props: AgentProps) {
       {(open || unfinished) && (
         <AgentForm
           {...props}
+          title={label}
           busy={busy}
           setBusy={setBusy}
           unfinished={unfinished}
@@ -95,12 +96,14 @@ function AgentForm({
   preferredMachine,
   projects,
   onCreated,
+  title,
   busy,
   setBusy,
   unfinished,
   setUnfinished,
   close,
 }: AgentProps & {
+  title: string;
   busy: boolean;
   setBusy: (value: boolean) => void;
   unfinished: UnfinishedAgent | null;
@@ -225,8 +228,12 @@ function AgentForm({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{gt`Add agent`}</DialogTitle>
-          <DialogDescription>{gt`T3 Code will pin a thread and send the job to the selected model as its first message.`}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {isUnfinished
+              ? gt`The agent exists, but setup didn’t finish.`
+              : gt`An agent is a pinned thread that remembers its job. T3 Code sends the job as its first message.`}
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="grid gap-1.5">
@@ -424,7 +431,13 @@ function AgentForm({
             {isUnfinished ? gt`Leave as is` : gt`Cancel`}
           </Button>
           <Button ref={submitButton} type="submit" disabled={busy || (!isUnfinished && !draft)}>
-            {busy ? gt`Adding agent…` : isUnfinished ? gt`Retry setup` : gt`Add agent`}
+            {isUnfinished
+              ? busy
+                ? gt`Finishing setup…`
+                : gt`Retry setup`
+              : busy
+                ? gt`Adding agent…`
+                : gt`Add agent`}
           </Button>
         </DialogFooter>
       </form>

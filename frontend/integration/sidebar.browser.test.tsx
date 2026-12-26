@@ -313,14 +313,14 @@ describe("custom persistent agents", () => {
 
       const agents = screen.getByRole("region", { name: "Agents" });
       const tile = agents.getByRole("button", { name: "Review", exact: true });
-      const newAgent = agents.getByRole("button", { name: "New agent", exact: true });
+      const addAgent = agents.getByRole("button", { name: "Add agent", exact: true });
       const toggle = agents
         .getByRole("heading")
         .getByRole("button", { name: "Agents (1)", exact: true });
       await expect.element(tile).toBeVisible();
-      await expect.element(newAgent).toHaveAttribute("title", "New agent");
+      await expect.element(addAgent).toHaveAttribute("title", "Add agent");
       await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
-      const addBounds = newAgent.element().getBoundingClientRect();
+      const addBounds = addAgent.element().getBoundingClientRect();
       const countBounds = toggle.getByText("1", { exact: true }).element().getBoundingClientRect();
       const chevronBounds = toggle.element().querySelector("svg")!.getBoundingClientRect();
       expect(addBounds.right).toBeLessThan(countBounds.left);
@@ -342,7 +342,7 @@ describe("custom persistent agents", () => {
       await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
       await expect.element(tile).not.toBeInTheDocument();
       expect(localStorage.getItem(agentsExpandedKey)).toBe("false");
-      await expect.element(newAgent).toBeEnabled();
+      await expect.element(addAgent).toBeEnabled();
       await toggle.click();
       await expect.element(tile).toBeVisible();
     },
@@ -534,7 +534,7 @@ describe("custom persistent agents", () => {
       await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
       const dialog = page.getByRole("dialog", { name: "Hand off with a brief" });
       const submit = dialog.getByRole("button", { name: "Send brief" });
-      const agentPicker = dialog.getByRole("combobox", { name: "Receiving agent" });
+      const agentPicker = dialog.getByRole("combobox", { name: "Agent" });
       const brief = dialog.getByRole("textbox", { name: "Brief" });
       const instructions = "Review the findings and remove duplicate tests.";
       await expect.element(dialog.getByText(worker.title, { exact: true })).toBeVisible();
@@ -551,9 +551,7 @@ describe("custom persistent agents", () => {
 
       if (scenario === "assignment rejected") {
         await expect
-          .element(
-            dialog.getByRole("alert").getByText("Could not assign the work thread. Try again."),
-          )
+          .element(dialog.getByRole("alert").getByText("Could not move the thread. Try again."))
           .toBeVisible();
         await expect.element(brief).toHaveValue(instructions);
         expect(startTurn).not.toHaveBeenCalled();
@@ -566,7 +564,7 @@ describe("custom persistent agents", () => {
             dialog
               .getByRole("alert")
               .getByText(
-                "The thread is assigned. T3 Code could not confirm delivery of the brief.",
+                "The agent has the thread, but T3 Code could not confirm delivery of the brief.",
               ),
           )
           .toBeVisible();

@@ -99,15 +99,15 @@ export function HandoffBriefDialog({ request, close, prepare, send }: HandoffBri
         >
           <DialogHeader>
             <DialogTitle>{gt`Hand off with a brief`}</DialogTitle>
-            <DialogDescription>{gt`Assign the work thread and send its link with your brief.`}</DialogDescription>
+            <DialogDescription>{gt`Move this thread to an agent and send its link with your brief.`}</DialogDescription>
           </DialogHeader>
           <DialogPanel>
             <dl className="grid gap-1.5">
-              <dt className="text-sm font-medium">{gt`Work thread`}</dt>
+              <dt className="text-sm font-medium">{gt`Thread`}</dt>
               <dd className="text-sm break-words">{request.thread.title}</dd>
             </dl>
             <div className="grid gap-1.5">
-              <Label htmlFor={destinationId}>{gt`Receiving agent`}</Label>
+              <Label htmlFor={destinationId}>{gt`Agent`}</Label>
               <Select value={destinationKey} onValueChange={setDestinationKey} disabled={locked}>
                 <SelectTrigger id={destinationId} ref={destinationInput}>
                   <SelectValue placeholder={gt`Choose an agent`}>
@@ -141,7 +141,7 @@ export function HandoffBriefDialog({ request, close, prepare, send }: HandoffBri
                 ref={briefInput}
                 value={brief}
                 onChange={(event) => setBrief(event.target.value)}
-                placeholder={gt`What should the receiving agent do next?`}
+                placeholder={gt`What should the agent do next?`}
                 rows={4}
                 readOnly={locked}
               />
@@ -149,7 +149,7 @@ export function HandoffBriefDialog({ request, close, prepare, send }: HandoffBri
             {error && (
               <div role="alert" className="space-y-1 text-sm text-destructive">
                 {prepared && (
-                  <p>{gt`The thread is assigned. T3 Code could not confirm delivery of the brief.`}</p>
+                  <p>{gt`The agent has the thread, but T3 Code could not confirm delivery of the brief.`}</p>
                 )}
                 <p>{error}</p>
               </div>

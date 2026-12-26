@@ -40,8 +40,8 @@ export interface UnfinishedAgent {
 }
 
 /**
- * Starts the agent's thread, pins it, turns off automatic settling, and saves its schedule. If a step
- * after the first fails, calling `createAgent` again finishes the existing thread instead of starting
+ * Starts the agent's thread, pins it, turns off auto-settle, and saves its schedule. If a step after
+ * the first fails, calling `createAgent` again finishes the existing thread instead of starting
  * another.
  */
 export function useCreateAgent({
@@ -185,7 +185,9 @@ export function useCreateAgent({
       }
       const settle = await setAutoSettle({ ...target, input: { ...target.input, enabled: false } });
       if (settle._tag !== "Success") {
-        setError(gt`The agent is pinned. Retry to turn off automatic settling.`);
+        setError(
+          gt`The agent is pinned, but auto-settle could not be turned off. Retry to finish setup.`,
+        );
         return;
       }
       if (check) {

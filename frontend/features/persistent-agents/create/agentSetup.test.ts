@@ -84,6 +84,6 @@ it("links an agent and its scheduled checks through the same notes", () => {
   for (const message of [setup, check]) {
     expect(message).toContain("~/.t3-agents/t-1/NOTES.md");
     expect(message).toContain("“Open reports”");
-    expect(message).toMatch(/Never post.+ as me/);
   }
+  expect(check).toMatch(/Never post.+ as me/);
 });

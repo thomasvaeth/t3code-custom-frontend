@@ -110,7 +110,7 @@ export function useAgentHandoffs(
     brief: string,
   ): Promise<PreparedHandoffBrief> {
     const assigned = await assignThread(thread, destination);
-    if (!assigned) throw new Error(gt`Could not assign the work thread. Try again.`);
+    if (!assigned) throw new Error(gt`Could not move the thread. Try again.`);
     const { home, sourceRef, sourceTitle } = assigned;
     const reference = threadContextRecord(sourceRef, sourceTitle);
     const messageId = newMessageId();
@@ -136,7 +136,7 @@ export function useAgentHandoffs(
   async function sendBrief(handoff: PreparedHandoffBrief) {
     const destination = scopeThreadRef(handoff.environmentId, handoff.input.threadId);
     const agent = readAgent(destination);
-    if (!agent) throw new Error(gt`The receiving agent is no longer available.`);
+    if (!agent) throw new Error(gt`The agent is no longer available.`);
     const result = await startTurn(handoff);
     if (result._tag !== "Success") throw squashAtomCommandFailure(result);
     toastManager.add({ type: "success", title: gt`Brief sent to ${agent.name}` });

@@ -147,8 +147,9 @@ async function openDialog(desktop?: object) {
       />,
     ),
   );
-  await screen.getByRole("button", { name: "New agent" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add agent" });
+  await screen.getByRole("button", { name: "Add agent" }).click();
+  // The title changes when setup fails after the agent's thread was created.
+  const dialog = page.getByRole("dialog", { name: /^(Add agent|Finish agent setup)$/ });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Review");
   await dialog.getByRole("textbox", { name: "Job" }).fill("Review the latest changes.");
   const opened = stack.move();
@@ -229,6 +230,7 @@ it("can finish the schedule after the dialog was closed and the thread was moved
   const moved = { projectId: home.id, worktreePath: null } as EnvironmentThreadShell;
   using _ = vi.spyOn(entities, "readThreadShell").mockReturnValue(moved);
   await page.getByRole("button", { name: "Finish agent setup" }).click();
+  await expect.element(dialog).toHaveAccessibleName("Finish agent setup");
   await expect.element(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Review");
   const retry = dialog.getByRole("button", { name: "Retry setup" });
   await expect.element(retry).toHaveFocus();
@@ -271,7 +273,7 @@ it("starts with a blank form after leaving an unfinished agent as it is", async 
   pin.mockResolvedValue({ _tag: "Failure" });
   await dialog.getByRole("button", { name: "Add agent" }).click();
   await dialog.getByRole("button", { name: "Leave as is" }).click();
-  await page.getByRole("button", { name: "New agent" }).click();
+  await page.getByRole("button", { name: "Add agent" }).click();
   await expect.element(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("");
 });
 
