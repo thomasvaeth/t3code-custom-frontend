@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
-import type { HandoffBriefRequest, PreparedHandoffBrief } from "../hooks/useCrewHandoffs";
+import type { HandoffBriefRequest, PreparedHandoffBrief } from "./useAgentHandoffs";
 
 interface HandoffBriefDialogProps {
   readonly request: HandoffBriefRequest;

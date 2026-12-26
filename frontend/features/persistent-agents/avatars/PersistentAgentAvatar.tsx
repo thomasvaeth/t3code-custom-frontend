@@ -1,8 +1,8 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { cn } from "~/lib/utils";
-import { type AvatarId, AVATARS, useThreadAvatar } from "../avatars/avatars";
-import styles from "../avatars/avatars.module.css";
+import { type AvatarId, AVATARS, useThreadAvatar } from "./avatars";
+import styles from "./avatars.module.css";
 
 export function PersistentAgentAvatar({
   avatar,

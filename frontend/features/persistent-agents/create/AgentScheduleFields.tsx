@@ -19,7 +19,7 @@ import {
   DEFAULT_AGENT_SCHEDULE,
   ONCE_A_DAY,
   scheduleProblem,
-} from "../agentSchedule";
+} from "./agentSchedule";
 
 const FREQUENCIES = [
   { minutes: 15, label: msg("Every 15 minutes") },

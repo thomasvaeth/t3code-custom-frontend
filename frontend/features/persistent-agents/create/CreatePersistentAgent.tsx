@@ -41,12 +41,12 @@ import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "~/state/server";
 import { persistentAgentName } from "../agentName";
-import { type AgentSchedule, scheduleProblem, supportsAgentSchedules } from "../agentSchedule";
-import { defaultAgentModel } from "../agentSetup";
 import { AVATAR_IDS, AVATARS, randomAvatar } from "../avatars/avatars";
-import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "../hooks/useCreateAgent";
+import { PersistentAgentAvatar } from "../avatars/PersistentAgentAvatar";
+import { type AgentSchedule, scheduleProblem, supportsAgentSchedules } from "./agentSchedule";
 import { AgentScheduleFields } from "./AgentScheduleFields";
-import { PersistentAgentAvatar } from "./PersistentAgentAvatar";
+import { defaultAgentModel } from "./agentSetup";
+import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "./useCreateAgent";
 
 interface AgentProps {
   readonly machines: readonly { id: EnvironmentId; label: string }[];

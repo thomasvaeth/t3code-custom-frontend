@@ -20,9 +20,9 @@ import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { pinnedAgentName } from "../agentName";
 import type { PersistentAgent } from "../sidebarThreads";
-import { useCrewGroups } from "./useCrewGroups";
+import { useWorkThreadGroups } from "./useWorkThreadGroups";
 
-type CrewHandoffMenuId = "crew-handoff" | "crew-handoff-brief" | `crew-handoff:${string}`;
+type AgentHandoffMenuId = "agent-handoff" | "agent-handoff-brief" | `agent-handoff:${string}`;
 
 interface HandoffDestination {
   readonly ref: ScopedThreadRef;
@@ -44,8 +44,8 @@ export interface PreparedHandoffBrief {
   readonly input: StartThreadTurnInput;
 }
 
-export function isCrewHandoffMenuId(id: string): id is CrewHandoffMenuId {
-  return id === "crew-handoff" || id === "crew-handoff-brief" || id.startsWith("crew-handoff:");
+export function isAgentHandoffMenuId(id: string): id is AgentHandoffMenuId {
+  return id === "agent-handoff" || id === "agent-handoff-brief" || id.startsWith("agent-handoff:");
 }
 
 function isGroupable(thread: EnvironmentThreadShell) {
@@ -58,13 +58,13 @@ function isGroupable(thread: EnvironmentThreadShell) {
   );
 }
 
-export function useCrewHandoffs(
+export function useAgentHandoffs(
   agents: readonly PersistentAgent[],
   canEditGroups: (environmentId: EnvironmentId) => boolean,
   environmentLabels: ReadonlyMap<EnvironmentId, string>,
 ) {
   const gt = useGT();
-  const { ensureGroup, setGroups } = useCrewGroups();
+  const { ensureGroup, setGroups } = useWorkThreadGroups();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [request, setRequest] = useState<HandoffBriefRequest | null>(null);
 
@@ -159,28 +159,28 @@ export function useCrewHandoffs(
     const moveChoices = destinations.filter(
       ({ groupId }) => !groupId || groupId !== thread.group?.id,
     );
-    const menuItems: ContextMenuItem<CrewHandoffMenuId>[] = [];
+    const menuItems: ContextMenuItem<AgentHandoffMenuId>[] = [];
     if (moveChoices.length > 0) {
       menuItems.push({
-        id: "crew-handoff",
+        id: "agent-handoff",
         label: gt`Move to agent`,
         children: moveChoices.map(({ ref, label, detail }) => ({
-          id: `crew-handoff:${scopedThreadKey(ref)}`,
+          id: `agent-handoff:${scopedThreadKey(ref)}`,
           label,
           ...(detail ? { detail } : {}),
         })),
       });
     }
-    menuItems.push({ id: "crew-handoff-brief", label: gt`Hand off with a brief` });
+    menuItems.push({ id: "agent-handoff-brief", label: gt`Hand off with a brief` });
     return {
       menuItems,
-      async run(id: CrewHandoffMenuId) {
-        if (id === "crew-handoff-brief") {
+      async run(id: AgentHandoffMenuId) {
+        if (id === "agent-handoff-brief") {
           setRequest({ thread, destinations });
           return;
         }
         const destination = moveChoices.find(
-          ({ ref }) => id === `crew-handoff:${scopedThreadKey(ref)}`,
+          ({ ref }) => id === `agent-handoff:${scopedThreadKey(ref)}`,
         );
         if (!destination) return;
         try {

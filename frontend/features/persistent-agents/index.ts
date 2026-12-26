@@ -1,7 +1,7 @@
-export { CreatePersistentAgent } from "./components/CreatePersistentAgent";
-export { HandoffBriefDialog } from "./components/HandoffBriefDialog";
-export { PersistentAgentTiles } from "./components/PersistentAgentTiles";
-export { useAgentTilesExpanded } from "./hooks/useAgentTilesExpanded";
-export { isCrewHandoffMenuId, useCrewHandoffs } from "./hooks/useCrewHandoffs";
-export { useNewCrewThread } from "./hooks/useNewCrewThread";
+export { CreatePersistentAgent } from "./create/CreatePersistentAgent";
 export { resolvePersistentAgentThreads } from "./sidebarThreads";
+export { PersistentAgentTiles } from "./tiles/PersistentAgentTiles";
+export { useAgentTilesExpanded } from "./tiles/useAgentTilesExpanded";
+export { HandoffBriefDialog } from "./work-threads/HandoffBriefDialog";
+export { isAgentHandoffMenuId, useAgentHandoffs } from "./work-threads/useAgentHandoffs";
+export { useNewWorkThread } from "./work-threads/useNewWorkThread";

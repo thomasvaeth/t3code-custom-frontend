@@ -9,22 +9,31 @@ import dustin from "./dustin.png";
 import eddie from "./eddie.png";
 import eleven from "./eleven.png";
 import hopper from "./hopper.png";
+import joyce from "./joyce.png";
 import lucas from "./lucas.png";
+import max from "./max.png";
 import mike from "./mike.png";
 import robin from "./robin.png";
 import steve from "./steve.png";
+import will from "./will.png";
 
-/** In the order the Add agent dialog shows them. Each one also needs an animation in avatars.module.css. */
+/** Display order in Add agent. Only multi-frame sprites need a rule in avatars.module.css. */
 export const AVATARS = {
   eleven: { label: msg("Eleven"), sprite: eleven },
   mike: { label: msg("Mike"), sprite: mike },
-  hopper: { label: msg("Hopper"), sprite: hopper },
-  robin: { label: msg("Robin"), sprite: robin },
-  steve: { label: msg("Steve"), sprite: steve },
+  will: { label: msg("Will"), sprite: will },
+
   dustin: { label: msg("Dustin"), sprite: dustin },
   lucas: { label: msg("Lucas"), sprite: lucas },
-  demogorgon: { label: msg("Demogorgon"), sprite: demogorgon },
+  max: { label: msg("Max"), sprite: max },
+
+  steve: { label: msg("Steve"), sprite: steve },
+  robin: { label: msg("Robin"), sprite: robin },
   eddie: { label: msg("Eddie"), sprite: eddie },
+
+  hopper: { label: msg("Hopper"), sprite: hopper },
+  joyce: { label: msg("Joyce"), sprite: joyce },
+  demogorgon: { label: msg("Demogorgon"), sprite: demogorgon },
 };
 
 export type AvatarId = keyof typeof AVATARS;

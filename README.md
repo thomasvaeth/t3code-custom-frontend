@@ -28,12 +28,11 @@ frontend/
     persistent-agents/
       index.ts              Exports used by sidebar integration
       agentName.ts          Agent thread title rules
-      agentSetup.ts         Default model, setup and check prompts, and notes file location
-      agentSchedule.ts      Check times, the hours script, and supported machines
       sidebarThreads.ts     Thread selection and ordering
-      hooks/                Agent creation, grid state, unread replies, work thread drafts, groups, and handoffs
-      avatars/              Avatar images, animations, and saved choices
-      components/           React components and colocated browser tests
+      create/               Add agent dialog, setup steps, prompts, and schedules
+      tiles/                Agents grid, its open state, and unread dots
+      work-threads/         Work threads panel, thread groups, and handoffs
+      avatars/              Avatar component, images, animations, and saved choices
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
     right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
   integration/
@@ -46,7 +45,7 @@ dist/                       Generated frontend selected in T3
 
 ## Add a frontend feature
 
-1. Add a directory under `frontend/features/` for its code, assets, and tests. Export what T3 needs from the feature's `index.ts`.
+1. Add a directory under `frontend/features/` for its code, assets, and tests. In a larger feature, give each part its own folder and keep only shared files at the top, as `persistent-agents/` does. Export what T3 needs from the feature's `index.ts`.
 2. Connect it to T3 in the [patch](#change-the-patch). If one import is enough, import the feature directly, as T3's right panel files do. If a part of T3 combines several features, compose them in an integration module, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
 3. Keep feature behavior in the feature directory and use the patch only for the connection. For example, the patch adds the **Collapsible sidebar headings** row to Labs and registers it in settings search.
 4. Run the build to bundle the features together. The script applies the patch for the pinned version to the staged T3 source and copies `frontend/` to `apps/web/src/custom/`.

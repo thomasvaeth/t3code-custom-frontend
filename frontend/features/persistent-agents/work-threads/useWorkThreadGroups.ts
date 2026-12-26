@@ -5,7 +5,7 @@ import { useGT } from "gt-react";
 import { useSetThreadGroups } from "~/components/ThreadGroupDialog";
 import { randomUUID } from "~/lib/utils";
 
-export function useCrewGroups() {
+export function useWorkThreadGroups() {
   const gt = useGT();
   const setGroups = useSetThreadGroups();
   return {

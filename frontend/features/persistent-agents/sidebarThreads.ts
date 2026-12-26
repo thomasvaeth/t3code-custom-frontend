@@ -11,13 +11,13 @@ import { pinnedAgentName } from "./agentName";
  * What an agent's machine allows for work threads. `disabled` means Thread groups is off there,
  * `readOnly` means existing work threads show but you can't start one now, and `ready` allows both.
  */
-export type CrewAvailability = "disabled" | "readOnly" | "ready";
+export type WorkThreadsAvailability = "disabled" | "readOnly" | "ready";
 
 export interface PersistentAgent {
   readonly name: string;
   readonly thread: EnvironmentThreadShell;
   /** Threads in the agent's group that aren't agents themselves, most recently updated first. */
-  readonly crew: readonly EnvironmentThreadShell[];
+  readonly workThreads: readonly EnvironmentThreadShell[];
 }
 
 const NO_AGENT_THREADS: ReadonlyMap<string, EnvironmentThreadShell> = new Map();
@@ -64,27 +64,27 @@ export function resolvePersistentAgentThreads({
   if (agents.length === 0) return noAgents;
 
   const agentThreadsByKey = new Map(agents.map(({ thread }) => [keyOf(thread), thread]));
-  const crews = new Map<string, EnvironmentThreadShell[]>();
+  const workThreadsByGroup = new Map<string, EnvironmentThreadShell[]>();
   for (const { thread } of agents) {
-    if (thread.group) crews.set(thread.group.id, []);
+    if (thread.group) workThreadsByGroup.set(thread.group.id, []);
   }
-  if (crews.size > 0) {
+  if (workThreadsByGroup.size > 0) {
     for (const member of unscopedThreads ??
       filterVisibleThreadListThreads(listedThreads, { delegatedUnderParent })) {
       // A pinned agent keeps its own tile even if it shares a group with another agent.
       if (member.group && member.deletedAt === null && !agentThreadsByKey.has(keyOf(member))) {
-        crews.get(member.group.id)?.push(member);
+        workThreadsByGroup.get(member.group.id)?.push(member);
       }
     }
-    for (const crew of crews.values()) {
-      crew.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const workThreads of workThreadsByGroup.values()) {
+      workThreads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }
   }
   return {
     agents: agents.map(({ name, thread }): PersistentAgent => ({
       name,
       thread,
-      crew: (thread.group ? crews.get(thread.group.id) : undefined) ?? [],
+      workThreads: (thread.group ? workThreadsByGroup.get(thread.group.id) : undefined) ?? [],
     })),
     agentThreadsByKey,
     pinnedThreads: pinnedThreads.filter((thread) => !agentThreadsByKey.has(keyOf(thread))),

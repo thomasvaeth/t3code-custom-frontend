@@ -31,7 +31,7 @@ index c2dc3f3c383f5b756708fc1df458dbbf924a33a1..8b61911cc5844103ed6018d8d54c2083
    const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
    const [chatCanvasStore] = useState(createChatCanvasStore);
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb8821baf5 100644
+index 51e109708f545aa6c362b861cf95a3241b1f0706..e46db19f8f6674a6acb984622362dda5e81532d1 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -276,6 +276,16 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
@@ -41,11 +41,11 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
 +import {
 +  CustomAgentsSection,
 +  HandoffBriefDialog,
-+  isCrewHandoffMenuId,
++  isAgentHandoffMenuId,
 +  resolveCustomSidebarThreads,
 +  SidebarSectionHeading,
++  useAgentHandoffs,
 +  useAgentTilesExpanded,
-+  useCrewHandoffs,
 +  useSidebarSections,
 +} from "~/custom/integration/sidebar";
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -100,7 +100,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
 +    agentThreadsByKey.size === 0
 +      ? allThreadsByKey
 +      : new Map([...allThreadsByKey].filter(([key]) => !agentThreadsByKey.has(key)));
-+  const crewHandoffs = useCrewHandoffs(
++  const agentHandoffs = useAgentHandoffs(
 +    customSidebar.agents,
 +    (environmentId) =>
 +      connectedEnvironmentIds.includes(environmentId) &&
@@ -238,7 +238,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
          }
 -        // Search results also reach threads in collapsed shelves, which are not rendered rows.
 -        const thread =
-+        // Crew rows can reach threads outside the current project filter.
++        // The work threads panel can reach threads outside the current project filter.
 +        const sidebarThread =
            threadByKeyRef.current.get(threadKey) ??
            searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
@@ -265,7 +265,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
-+        const crewHandoff = crewHandoffs.menuFor(thread);
++        const agentHandoff = agentHandoffs.menuFor(thread);
          const clicked = await settlePromise(() =>
            api.contextMenu.show(
              buildSidebarThreadMenuItems(
@@ -278,27 +278,29 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                  // With Labs off, an open window still offers its way back.
                  canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                  isPoppedOut: wasPoppedOut,
-@@ -3469,6 +3547,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3469,6 +3547,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  confirmsDelete: confirmThreadDelete,
                },
                messages,
 +            ).flatMap((item) =>
-+              crewHandoff && item.id === "copy-thread" ? [...crewHandoff.menuItems, item] : [item],
++              agentHandoff && item.id === "copy-thread"
++                ? [...agentHandoff.menuItems, item]
++                : [item],
              ),
              position,
              source,
-@@ -3476,6 +3556,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3476,6 +3558,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            ),
          );
          if (clicked._tag === "Failure" || clicked.value === null) return;
-+        if (isCrewHandoffMenuId(clicked.value)) {
-+          await crewHandoff?.run(clicked.value);
++        if (isAgentHandoffMenuId(clicked.value)) {
++          await agentHandoff?.run(clicked.value);
 +          return;
 +        }
          if (
            threadActionRequiresOperate(clicked.value) &&
            !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
-@@ -3680,7 +3764,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3680,7 +3766,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const navigateToRowKey = (targetRowKey: string | null) => {
          if (!targetRowKey) return false;
          const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -307,7 +309,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
          if (targetDraftId === undefined && !targetThread) return false;
          event.preventDefault();
          event.stopPropagation();
-@@ -3724,6 +3808,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3724,6 +3810,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      orderedRowKeys,
      routeRowKey,
      shortcutPanelRef,
@@ -315,7 +317,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
      threadByKey,
    ]);
  
-@@ -4010,6 +4095,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4010,6 +4097,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                )}
              </div>
            ) : null}
@@ -326,7 +328,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
 +              expanded={agentsExpanded}
 +              onToggle={toggleAgents}
 +              onOpen={navigateToThread}
-+              crewAvailability={(thread) => {
++              workThreadsAvailability={(thread) => {
 +                if (!readEnvironmentThreadGroupsEnabled(thread.environmentId)) return "disabled";
 +                const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
 +                return project &&
@@ -336,7 +338,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
 +                  ? "ready"
 +                  : "readOnly";
 +              }}
-+              openCrewDraft={(projectRef, options) => {
++              openWorkThreadDraft={(projectRef, options) => {
 +                if (isMobile) setOpenMobile(false);
 +                return handleNewThread(projectRef, options);
 +              }}
@@ -367,7 +369,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
            {showThreadList ? (
              <DndContext
                sensors={dndSensors}
-@@ -4205,6 +4335,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4205,6 +4337,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          onFileDropDraft={handleFileDrop}
                        />,
                      ];
@@ -386,7 +388,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                      for (const item of sidebarListItems) {
                        if (item.kind === "group") {
                          const outline = groupOutlines.get(item.key);
-@@ -4298,6 +4440,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4298,6 +4442,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          continue;
                        }
                        if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -405,7 +407,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                          for (const folder of projectFolders) {
                            const folderRow = sidebarFolderRowId(folder.group.projectKey);
                            const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-@@ -4355,6 +4509,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4355,6 +4511,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                        }
                        switch (item.marker) {
                          case "pinned-header":
@@ -413,7 +415,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-header"
-@@ -4366,6 +4521,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4366,6 +4523,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "pinned-divider":
@@ -421,7 +423,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-divider"
-@@ -4377,6 +4533,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4377,6 +4535,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "active-placeholder":
@@ -429,16 +431,16 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..2cb96d8b3d657805e7ac6ff2dfd052eb
                            items.push(
                              <SidebarSectionPlaceholder
                                key="active-placeholder"
-@@ -4508,6 +4665,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4508,6 +4667,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          </SidebarGroup>
        </SidebarContent>
        <SidebarChromeFooter isElectron={isElectron} />
-+      {crewHandoffs.request && (
++      {agentHandoffs.request && (
 +        <HandoffBriefDialog
-+          request={crewHandoffs.request}
-+          close={crewHandoffs.closeBrief}
-+          prepare={crewHandoffs.prepareBrief}
-+          send={crewHandoffs.sendBrief}
++          request={agentHandoffs.request}
++          close={agentHandoffs.closeBrief}
++          prepare={agentHandoffs.prepareBrief}
++          send={agentHandoffs.sendBrief}
 +        />
 +      )}
      </SidebarFolderDrop>

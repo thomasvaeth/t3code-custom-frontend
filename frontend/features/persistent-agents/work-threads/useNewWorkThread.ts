@@ -5,11 +5,11 @@ import { toastManager } from "~/components/ui/toast";
 import type { NewThreadHandler } from "~/hooks/useHandleNewThread";
 import { readThreadShell } from "~/state/entities";
 import type { PersistentAgent } from "../sidebarThreads";
-import { useCrewGroups } from "./useCrewGroups";
+import { useWorkThreadGroups } from "./useWorkThreadGroups";
 
-export function useNewCrewThread(openDraft: NewThreadHandler) {
+export function useNewWorkThread(openDraft: NewThreadHandler) {
   const gt = useGT();
-  const { ensureGroup } = useCrewGroups();
+  const { ensureGroup } = useWorkThreadGroups();
   return async (agent: PersistentAgent) => {
     try {
       const thread = readThreadShell(scopeThreadRef(agent.thread.environmentId, agent.thread.id));

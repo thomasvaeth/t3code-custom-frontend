@@ -8,9 +8,9 @@ import { useState } from "react";
 import { resolveSidebarThreadStatus } from "~/components/sidebar/SidebarThreadRow";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
-import type { CrewAvailability, PersistentAgent } from "../sidebarThreads";
+import type { PersistentAgent, WorkThreadsAvailability } from "../sidebarThreads";
 
-export function PersistentAgentCrew({
+export function WorkThreadsPanel({
   agent,
   availability,
   activeThreadKey,
@@ -19,7 +19,7 @@ export function PersistentAgentCrew({
   onNewThread,
 }: {
   readonly agent: PersistentAgent;
-  readonly availability: CrewAvailability;
+  readonly availability: WorkThreadsAvailability;
   readonly activeThreadKey: string | null;
   readonly onOpen: (threadRef: ScopedThreadRef) => void;
   readonly onContextMenu: (
@@ -55,9 +55,9 @@ export function PersistentAgentCrew({
           </button>
         )}
       </header>
-      {agent.crew.length > 0 ? (
+      {agent.workThreads.length > 0 ? (
         <ul>
-          {agent.crew.map((thread) => {
+          {agent.workThreads.map((thread) => {
             const ref = scopeThreadRef(thread.environmentId, thread.id);
             const key = scopedThreadKey(ref);
             const selected = key === activeThreadKey;

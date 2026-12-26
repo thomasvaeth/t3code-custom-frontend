@@ -182,12 +182,12 @@ describe("custom persistent agents", () => {
     stack: DisposableStack,
     {
       grouped = true,
-      fromCrew = false,
-      secondAgent = fromCrew,
+      fromPanel = false,
+      secondAgent = fromPanel,
       alreadyAssigned = false,
     }: {
       grouped?: boolean;
-      fromCrew?: boolean;
+      fromPanel?: boolean;
       secondAgent?: boolean;
       alreadyAssigned?: boolean;
     } = {},
@@ -198,14 +198,14 @@ describe("custom persistent agents", () => {
     stack.defer(() => useUiStateStore.setState(ui, true));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
     useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
-    const home = project("crew-project");
+    const home = project("agent-project");
     const workerProject = {
       ...project("worker-project"),
       environmentId: EnvironmentId.make("worker-host"),
     };
-    const group = { id: "review-crew", name: "Review" };
+    const group = { id: "review-group", name: "Review" };
     const agent = makeThreadFixture({
-      id: ThreadId.make("crew-agent"),
+      id: ThreadId.make("review-agent"),
       environmentId: home.environmentId,
       projectId: home.id,
       title: "Agent: Review",
@@ -214,22 +214,22 @@ describe("custom persistent agents", () => {
       worktreePath: "/worktrees/review",
       group: grouped ? group : null,
     });
-    const sourceCrew = { id: "spacing-crew", name: "Spacing" };
+    const sourceGroup = { id: "spacing-group", name: "Spacing" };
     const sourceAgent = makeThreadFixture({
       id: ThreadId.make("spacing-agent"),
       environmentId: workerProject.environmentId,
       projectId: workerProject.id,
       title: "Agent: Spacing",
       pinnedAt: workerProject.createdAt,
-      group: sourceCrew,
+      group: sourceGroup,
     });
     const worker = makeThreadFixture({
-      id: ThreadId.make("crew-worker"),
+      id: ThreadId.make("work-thread"),
       environmentId: workerProject.environmentId,
       projectId: workerProject.id,
       title: "Fix spacing",
       worktreePath: "/worktrees/spacing",
-      group: fromCrew ? sourceCrew : alreadyAssigned ? group : null,
+      group: fromPanel ? sourceGroup : alreadyAssigned ? group : null,
     });
     const groupWrite = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
     const renameThread = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
@@ -417,14 +417,14 @@ describe("custom persistent agents", () => {
     await expect.element(pinnedRow).toBeVisible();
   });
 
-  it.each(["existing crew", "new crew", "stale assignment", "filtered crew row"] as const)(
+  it.each(["existing group", "new group", "stale assignment", "filtered work thread"] as const)(
     "checks the real handoff menu and group write for %s",
     async (scenario) => {
       using stack = new DisposableStack();
-      const fromCrew = scenario === "filtered crew row";
+      const fromPanel = scenario === "filtered work thread";
       const { agent, worker, group, groupWrite, renameThread, startTurn, home, updateWorker } =
-        setup(stack, { grouped: scenario !== "new crew", fromCrew });
-      if (fromCrew) {
+        setup(stack, { grouped: scenario !== "new group", fromPanel });
+      if (fromPanel) {
         useUiStateStore
           .getState()
           .setSidebarProjectScopeKeys([`${home.environmentId}:${home.workspaceRoot}`]);
@@ -447,7 +447,7 @@ describe("custom persistent agents", () => {
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </SidebarProvider>,
       );
-      if (fromCrew) {
+      if (fromPanel) {
         await expect
           .element(screen.getByRole("button", { name: /Fix spacing/ }))
           .not.toBeInTheDocument();
@@ -465,7 +465,7 @@ describe("custom persistent agents", () => {
           expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })),
         );
         expect(groupWrite).not.toHaveBeenCalled();
-      } else if (scenario === "new crew") {
+      } else if (scenario === "new group") {
         await vi.waitFor(() => expect(groupWrite).toHaveBeenCalledTimes(2));
         const newGroup = groupWrite.mock.calls[0]![0].input.group;
         expect(groupWrite).toHaveBeenNthCalledWith(1, {
@@ -595,7 +595,7 @@ describe("custom persistent agents", () => {
           message: {
             messageId: expect.any(String),
             role: "user",
-            text: `[Fix spacing](t3-context://v1/thread/thread_crew-worker)\n\n${instructions}`,
+            text: `[Fix spacing](t3-context://v1/thread/thread_work-thread)\n\n${instructions}`,
             attachments: [],
             context: {
               version: 1,
@@ -603,7 +603,7 @@ describe("custom persistent agents", () => {
                 {
                   version: 1,
                   kind: "thread",
-                  contextId: "thread_crew-worker",
+                  contextId: "thread_work-thread",
                   label: worker.title,
                   title: worker.title,
                   environmentId: worker.environmentId,
@@ -787,7 +787,7 @@ describe("custom persistent agents", () => {
     );
   });
 
-  it("starts a crew draft in the agent's existing worktree", async () => {
+  it("starts a work thread draft in the agent's existing worktree", async () => {
     using stack = new DisposableStack();
     const { agent, group, startDraft } = setup(stack);
     await using screen = await render(

@@ -16,9 +16,9 @@ import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { agentPrefix } from "../agentName";
-import { type AgentSchedule, scheduledTaskTiming } from "../agentSchedule";
-import { agentSetupMessage, scheduledCheckPrompt } from "../agentSetup";
 import { type AvatarId, saveAvatar } from "../avatars/avatars";
+import { type AgentSchedule, scheduledTaskTiming } from "./agentSchedule";
+import { agentSetupMessage, scheduledCheckPrompt } from "./agentSetup";
 
 export interface AgentDraft {
   readonly name: string;

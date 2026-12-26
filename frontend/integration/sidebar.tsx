@@ -4,33 +4,33 @@ import type { NewThreadHandler } from "~/hooks/useHandleNewThread";
 import {
   CreatePersistentAgent,
   PersistentAgentTiles,
-  useNewCrewThread,
+  useNewWorkThread,
 } from "../features/persistent-agents";
 
 export {
   HandoffBriefDialog,
-  isCrewHandoffMenuId,
+  isAgentHandoffMenuId,
   resolvePersistentAgentThreads as resolveCustomSidebarThreads,
+  useAgentHandoffs,
   useAgentTilesExpanded,
-  useCrewHandoffs,
 } from "../features/persistent-agents";
 
 export { SidebarSectionHeading, useSidebarSections } from "../features/sidebar-sections";
 
 export function CustomAgentsSection({
   createAgent,
-  openCrewDraft,
+  openWorkThreadDraft,
   ...tiles
-}: Omit<ComponentProps<typeof PersistentAgentTiles>, "createButton" | "onNewCrewThread"> & {
+}: Omit<ComponentProps<typeof PersistentAgentTiles>, "createButton" | "onNewWorkThread"> & {
   readonly createAgent: ComponentProps<typeof CreatePersistentAgent>;
-  readonly openCrewDraft: NewThreadHandler;
+  readonly openWorkThreadDraft: NewThreadHandler;
 }) {
-  const newCrewThread = useNewCrewThread(openCrewDraft);
+  const newWorkThread = useNewWorkThread(openWorkThreadDraft);
   return (
     <PersistentAgentTiles
       {...tiles}
       createButton={<CreatePersistentAgent {...createAgent} />}
-      onNewCrewThread={newCrewThread}
+      onNewWorkThread={newWorkThread}
     />
   );
 }

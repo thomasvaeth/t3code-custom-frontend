@@ -14,17 +14,17 @@ it("outlines only the active agent tile in the light theme", async () => {
   await using view = await render(
     <PersistentAgentTiles
       agents={[
-        { name: "Design", thread: design, crew: [] },
-        { name: "Review", thread: review, crew: [] },
+        { name: "Design", thread: design, workThreads: [] },
+        { name: "Review", thread: review, workThreads: [] },
       ]}
       activeThreadKey={scopedThreadKey(scopeThreadRef(design.environmentId, design.id))}
       expanded
       onToggle={() => {}}
       createButton={null}
-      crewAvailability={() => "ready"}
+      workThreadsAvailability={() => "ready"}
       onOpen={() => {}}
       onContextMenu={() => {}}
-      onNewCrewThread={async () => {}}
+      onNewWorkThread={async () => {}}
     />,
   );
   const active = view.getByRole("button", { name: "Design", exact: true });
@@ -41,15 +41,15 @@ it("keeps work threads open when moving from the agent tile into the popup", asy
   const onOpen = vi.fn();
   await using view = await render(
     <PersistentAgentTiles
-      agents={[{ name: "Design", thread: agent, crew: [] }]}
+      agents={[{ name: "Design", thread: agent, workThreads: [] }]}
       activeThreadKey={null}
       expanded
       onToggle={() => {}}
       createButton={null}
-      crewAvailability={() => "ready"}
+      workThreadsAvailability={() => "ready"}
       onOpen={onOpen}
       onContextMenu={() => {}}
-      onNewCrewThread={async () => {}}
+      onNewWorkThread={async () => {}}
     />,
   );
   const tile = view.getByRole("button", { name: "Design", exact: true });
@@ -80,7 +80,7 @@ it("keeps an unread report marked through later checks, until the agent is opene
         agents={[
           {
             name: "Inbox",
-            crew: [],
+            workThreads: [],
             thread: {
               ...inbox,
               lastVisitedAt,
@@ -100,10 +100,10 @@ it("keeps an unread report marked through later checks, until the agent is opene
         expanded
         onToggle={() => {}}
         createButton={null}
-        crewAvailability={() => "ready"}
+        workThreadsAvailability={() => "ready"}
         onOpen={() => {}}
         onContextMenu={() => {}}
-        onNewCrewThread={async () => {}}
+        onNewWorkThread={async () => {}}
       />,
     );
   for (const latest of [report, nothingNew, stopped]) {

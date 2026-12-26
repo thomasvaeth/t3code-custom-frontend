@@ -153,6 +153,132 @@
   }
 }
 
+/* Max cups her headphones, then taps each foot as the notes rise. */
+@keyframes persistent-agent-max {
+  0%,
+  15%,
+  66%,
+  83%,
+  100% {
+    object-position: 0% center;
+  }
+  13%,
+  81% {
+    object-position: 12.5% center;
+  }
+  38%,
+  64% {
+    object-position: 25% center;
+  }
+  40%,
+  62% {
+    object-position: 37.5% center;
+  }
+  42%,
+  59% {
+    object-position: 50% center;
+  }
+  45% {
+    object-position: 62.5% center;
+  }
+  48% {
+    object-position: 75% center;
+  }
+  52% {
+    object-position: 87.5% center;
+  }
+  55% {
+    object-position: 100% center;
+  }
+}
+
+/* Will raises the dim flashlight. The beam flickers, then lights his face. */
+@keyframes persistent-agent-will {
+  0%,
+  68%,
+  98%,
+  100% {
+    object-position: 0% center;
+  }
+  5%,
+  20%,
+  74%,
+  86% {
+    object-position: 12.5% center;
+  }
+  18%,
+  84% {
+    object-position: 25% center;
+  }
+  34% {
+    object-position: 37.5% center;
+  }
+  39%,
+  66% {
+    object-position: 50% center;
+  }
+  41% {
+    object-position: 62.5% center;
+  }
+  45%,
+  49% {
+    object-position: 75% center;
+  }
+  47%,
+  55%,
+  64% {
+    object-position: 87.5% center;
+  }
+  51%,
+  58% {
+    object-position: 100% center;
+  }
+}
+
+/* The lights chase down the strand, then back up after Joyce lifts it. */
+@keyframes persistent-agent-joyce {
+  0%,
+  28%,
+  34%,
+  63%,
+  82%,
+  90%,
+  100% {
+    object-position: 0% center;
+  }
+  12%,
+  78% {
+    object-position: 12.5% center;
+  }
+  16%,
+  74% {
+    object-position: 25% center;
+  }
+  20%,
+  70% {
+    object-position: 37.5% center;
+  }
+  24%,
+  66% {
+    object-position: 50% center;
+  }
+  32%,
+  88% {
+    object-position: 62.5% center;
+  }
+  45%,
+  61% {
+    object-position: 75% center;
+  }
+  47%,
+  58% {
+    object-position: 87.5% center;
+  }
+  50% {
+    object-position: 100% center;
+  }
+}
+
 .persistent-agent-sprite {
   image-rendering: pixelated;
   object-fit: cover;
@@ -194,5 +320,17 @@
 
   .persistent-agent-sprite[data-avatar="lucas"] {
     animation: persistent-agent-gesture 10.1s steps(1, end) -8.5s infinite;
+  }
+
+  .persistent-agent-sprite[data-avatar="max"] {
+    animation: persistent-agent-max 7.8s steps(1, end) -1.3s infinite;
+  }
+
+  .persistent-agent-sprite[data-avatar="will"] {
+    animation: persistent-agent-will 8.7s steps(1, end) -2.5s infinite;
+  }
+
+  .persistent-agent-sprite[data-avatar="joyce"] {
+    animation: persistent-agent-joyce 9.6s steps(1, end) -5.7s infinite;
   }
 }

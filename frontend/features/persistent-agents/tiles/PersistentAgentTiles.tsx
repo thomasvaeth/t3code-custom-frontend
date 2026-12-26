@@ -13,10 +13,10 @@ import { CollapsibleSectionHeader } from "~/components/ui/collapsible-section-he
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
-import { useUnreadReplies } from "../hooks/useUnreadReplies";
-import type { CrewAvailability, PersistentAgent } from "../sidebarThreads";
-import { PersistentAgentTileAvatar } from "./PersistentAgentAvatar";
-import { PersistentAgentCrew } from "./PersistentAgentCrew";
+import { PersistentAgentTileAvatar } from "../avatars/PersistentAgentAvatar";
+import type { PersistentAgent, WorkThreadsAvailability } from "../sidebarThreads";
+import { WorkThreadsPanel } from "../work-threads/WorkThreadsPanel";
+import { useUnreadReplies } from "./useUnreadReplies";
 
 export function PersistentAgentTiles({
   agents,
@@ -24,8 +24,8 @@ export function PersistentAgentTiles({
   expanded,
   onToggle,
   createButton,
-  crewAvailability,
-  onNewCrewThread,
+  workThreadsAvailability,
+  onNewWorkThread,
   onOpen,
   onContextMenu,
   renderRename,
@@ -35,8 +35,8 @@ export function PersistentAgentTiles({
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly createButton: ReactNode;
-  readonly crewAvailability: (thread: EnvironmentThreadShell) => CrewAvailability;
-  readonly onNewCrewThread: (agent: PersistentAgent) => Promise<void>;
+  readonly workThreadsAvailability: (thread: EnvironmentThreadShell) => WorkThreadsAvailability;
+  readonly onNewWorkThread: (agent: PersistentAgent) => Promise<void>;
   readonly onOpen: (threadRef: ScopedThreadRef) => void;
   readonly onContextMenu: (
     threadRef: ScopedThreadRef,
@@ -171,13 +171,13 @@ export function PersistentAgentTiles({
                     width="sm"
                     padding="compact"
                   >
-                    <PersistentAgentCrew
+                    <WorkThreadsPanel
                       agent={agent}
-                      availability={crewAvailability(thread)}
+                      availability={workThreadsAvailability(thread)}
                       activeThreadKey={activeThreadKey}
                       onOpen={onOpen}
                       onContextMenu={onContextMenu}
-                      onNewThread={onNewCrewThread}
+                      onNewThread={onNewWorkThread}
                     />
                   </PopoverPopup>
                 </Popover>
