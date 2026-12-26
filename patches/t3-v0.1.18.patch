@@ -596,7 +596,7 @@ index cf6335c8ba2656967912757b54231f980ced03ee..45ba65e40f24225d8089b6d53c953133
 +  useRightPanelStore.getState().close(threadRef);
  }
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..5f4b2e096c22d89c2b4d34a5834aa72eff6754ba 100644
+index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..b1bb72b57483d03ab09b63a5556dedf185119c88 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
 @@ -8,6 +8,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -607,7 +607,15 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..5f4b2e096c22d89c2b4d34a5834aa72e
  import { useClosedViewStore } from "./closedViewStore";
  import { createTabMergedStorage } from "./lib/storage";
  import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
-@@ -1739,13 +1740,13 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -539,6 +540,7 @@ const updateThreadStateMap = (
+     next.activeSurfaceId === null &&
+     next.surfaces.length === 0 &&
+     !next.dismissedDeviceSurfaceIds?.length &&
++    next.maximized === undefined &&
+     next.proactiveDiffTurnId === undefined &&
+     next.proactiveSubagentsKey === undefined &&
+     next.proactivePullRequestsKey === undefined
+@@ -1739,13 +1741,13 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
        show: (ref) =>
          set((state) =>
            userAction(state, scopedThreadKey(ref), (current) =>
@@ -623,7 +631,7 @@ index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..5f4b2e096c22d89c2b4d34a5834aa72e
            ),
          ),
        setMaximized: (ref, maximized) =>
-@@ -1765,10 +1766,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1765,10 +1767,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                current.activeSurfaceId !== null &&
                current.surfaces.every(isConversationSurface)
              ) {

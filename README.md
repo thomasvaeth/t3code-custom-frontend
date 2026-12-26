@@ -82,7 +82,7 @@ Keep `--full-index`. It records the exact file versions that Git needs to merge 
 
 ## Right panel maximize
 
-Click **Maximize panel** in the right panel controls in a thread or on the Pull Requests page. The panel reopens maximized after you close it. Click **Restore panel size** before closing to reopen at the regular width. Each thread saves its own choice. The Pull Requests page forgets it when you leave the page. [Feature source](frontend/features/right-panel-maximize/index.ts)
+Click **Maximize panel** in the right panel controls in a thread or on the Pull Requests page. The panel reopens maximized after you close it, even with no tabs open. Click **Restore panel size** before closing to reopen at the regular width. Each thread saves its own choice. The Pull Requests page forgets it when you leave the page. [Feature source](frontend/features/right-panel-maximize/index.ts)
 
 ## Sidebar headings
 
@@ -143,6 +143,6 @@ Set `source_dir` to the staged source path printed by the build and run these co
 )
 ```
 
-This runs the custom tests and T3's own sidebar tests. The right panel feature has no tests of its own, so check it in T3 Code after you change it.
+This runs the custom tests and T3's own sidebar tests. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
 
 Run `./node_modules/.bin/effect-tsgo tsc -p apps/web/tsconfig.json --noEmit` from the staged source root to check types. The 0.1.18 release reports upstream diagnostics in `packages/client-runtime/src/connection/routes.ts` and `packages/shared/src/wrappedReport.ts`.
