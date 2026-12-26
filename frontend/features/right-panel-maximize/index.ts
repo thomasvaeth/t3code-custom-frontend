@@ -1,6 +1,6 @@
 /**
- * T3 resets a maximized right panel to its regular size whenever the panel closes. These helpers
- * replace that reset, so a panel closed while maximized reopens maximized.
+ * T3 Code resets a maximized right panel to its regular size whenever the panel closes. These
+ * helpers replace that reset, so a panel closed while maximized reopens maximized.
  */
 import { useState } from "react";
 

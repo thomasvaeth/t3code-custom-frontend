@@ -60,8 +60,9 @@ export function useCreateAgent({
   const [error, setError] = useState<string | null>(null);
   // Blocks a second submit before React re-renders with the busy state.
   const inFlight = useRef(false);
-  // T3 may have started the thread even when the request looked like it failed. Retrying an
-  // unchanged draft reuses these IDs, so T3 recognizes the request and doesn't start a second agent.
+  // T3 Code may have started the thread even when the request looked like it failed. Retrying an
+  // unchanged draft reuses these IDs, so T3 Code recognizes the request and doesn't start a second
+  // agent.
   const attempted = useRef<{
     key: string;
     threadId: ReturnType<typeof newThreadId>;
@@ -146,7 +147,8 @@ export function useCreateAgent({
     return {
       ref,
       check: {
-        // T3 derives the task's ID from this one, so a retry updates the task instead of adding another.
+        // T3 Code derives the task's ID from this one, so a retry updates the task instead of
+        // adding another.
         commandId: CommandId.make(`persistent-agent-schedule-${threadId}`),
         title: gt`${name}: scheduled check`,
         prompt: scheduledCheckPrompt({ name, threadId, ownFolder, folder }),
@@ -190,8 +192,9 @@ export function useCreateAgent({
         // An unfinished agent may have moved to another project since.
         const projectId = readThreadShell(ref)?.projectId ?? check.projectId;
         const { environmentId, threadId } = ref;
-        // The reply to an earlier save may have been lost. T3 detaches that schedule from its thread if
-        // `projectId` is out of date, so a retry saves it paused and only turns on an attached one.
+        // The reply to an earlier save may have been lost. T3 Code detaches that schedule from its
+        // thread if `projectId` is out of date, so a retry saves it paused and only turns on an
+        // attached one.
         const input = { ...check, projectId, enabled: !unfinished };
         const saved = await saveSchedule({ environmentId, input });
         let task = saved._tag === "Success" ? saved.value.task : null;

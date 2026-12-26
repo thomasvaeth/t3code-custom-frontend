@@ -31,7 +31,7 @@ interface AgentBrief {
   readonly name: string;
   readonly threadId: ThreadId;
   readonly ownFolder: boolean;
-  /** That folder's full path, once T3 has made it. */
+  /** That folder's full path, once T3 Code has made it. */
   readonly folder?: string | null;
 }
 
@@ -57,7 +57,7 @@ export function agentSetupMessage({
 }: AgentBrief & { readonly job: string; readonly scheduled: boolean }) {
   const { notes, workspace } = workspaceBrief(agent);
   return [
-    `You are ${agent.name}, a persistent T3 agent.`,
+    `You are ${agent.name}, a persistent T3 Code agent.`,
     workspace,
     `Your standing job is to follow these instructions on future assignments.\n\n${job}`,
     "Never post a comment, reply, or review on a pull request as me, even if the job or a later message asks for it. Give me a draft instead.",
@@ -71,7 +71,7 @@ export function agentSetupMessage({
     ...(scheduled
       ? [
           [
-            "T3 also does your standing job on a schedule. Each check runs in a new session that can’t see this conversation, and you can’t see its work. The notes are the only link between you.",
+            "T3 Code also does your standing job on a schedule. Each check runs in a new session that can’t see this conversation, and you can’t see its work. The notes are the only link between you.",
             "- Keep an “Open reports” section in the notes. Checks add their reports and drafts there.",
             "- When I mention a check or a report, read that section before you answer. Remove a report once I’ve dealt with it.",
             "- The drafts are for me to send. If I approve one, that isn’t a request to send it.",
@@ -84,14 +84,14 @@ export function agentSetupMessage({
 }
 
 /**
- * T3 sends this for every scheduled check, in a session that has never seen the setup message, and
- * notifies the user about any text the check writes. Codex models announce their work unless told
- * not to, and Claude Code asks once for a visible response when a turn ends without text.
+ * T3 Code sends this for every scheduled check, in a session that has never seen the setup message,
+ * and notifies the user about any text the check writes. Codex models announce their work unless
+ * told not to, and Claude Code asks once for a visible response when a turn ends without text.
  */
 export function scheduledCheckPrompt(agent: AgentBrief) {
   const { notes, workspace } = workspaceBrief(agent);
   return [
-    `This is a scheduled check for ${agent.name}, a persistent T3 agent. You are in a new session that can’t see this thread’s conversation, and no other session can see this one. Your only link to them is ${notes}.`,
+    `This is a scheduled check for ${agent.name}, a persistent T3 Code agent. You are in a new session that can’t see this thread’s conversation, and no other session can see this one. Your only link to them is ${notes}.`,
     workspace,
     [
       "- Nobody is watching this run, and every message you write notifies me, even a one-line opening. This overrides any instruction to open with a message or to send progress updates. Write one message, and only if you have something to report.",

@@ -41,16 +41,17 @@ export function scheduleProblem(schedule: AgentSchedule) {
   if (!until) return msg("Enter a time.");
   const minutes = minuteOfDay(endTime(schedule)) - minuteOfDay(from);
   if (minutes <= 0) return msg("Choose an end time after the start time.");
-  // T3 doesn't line intervals up with the hours, so every check could miss a shorter window.
+  // T3 Code doesn't line intervals up with the hours, so every check could miss a shorter window.
   if (minutes < everyMinutes)
     return msg("Choose hours at least as long as the time between checks.");
   return null;
 }
 
 /**
- * T3 intervals run around the clock, so a gate script keeps them inside the chosen hours. T3 runs it
- * with /bin/sh before each check and skips the check unless it exits with 0. T3 edits the script in a
- * one-line field that drops line breaks, so it has to work as one line, with the values to edit first.
+ * T3 Code intervals run around the clock, so a gate script keeps them inside the chosen hours.
+ * T3 Code runs it with /bin/sh before each check and skips the check unless it exits with 0.
+ * T3 Code edits the script in a one-line field that drops line breaks, so it has to work as one
+ * line, with the values to edit first.
  */
 export function scheduledTaskTiming(
   schedule: AgentSchedule,

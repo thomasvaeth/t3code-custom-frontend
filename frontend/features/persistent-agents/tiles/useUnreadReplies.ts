@@ -11,9 +11,9 @@ const repliesSchema = Schema.Record(Schema.String, Schema.String);
 const NO_REPLIES: typeof repliesSchema.Type = {};
 
 /**
- * Keys of the agents with a reply nobody has opened. T3 only looks at a thread's latest run, so a
- * later check that finds nothing or gets stopped would clear the mark of an unread report. This
- * device remembers the report until the thread is opened.
+ * Keys of the agents with a reply nobody has opened. T3 Code only looks at a thread's latest run,
+ * so a later check that finds nothing or gets stopped would clear the mark of an unread report.
+ * This device remembers the report until the thread is opened.
  */
 export function useUnreadReplies(agents: readonly PersistentAgent[]): ReadonlySet<string> {
   const [saved, setSaved] = useLocalStorage(
@@ -32,7 +32,7 @@ export function useUnreadReplies(agents: readonly PersistentAgent[]): ReadonlySe
       unread[key] = repliedAt;
     }
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves replies on this device as T3 reports them
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves replies on this device as T3 Code reports them
   useEffect(() => {
     if (Object.entries(unread).some(([key, repliedAt]) => saved[key] !== repliedAt)) {
       // Merged, because `agents` is incomplete until every machine’s threads have loaded.

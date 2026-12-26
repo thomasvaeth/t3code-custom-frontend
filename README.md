@@ -1,24 +1,24 @@
 # T3 Code Custom Frontend
 
-Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3's UI. T3 loads the combined build from `dist/`.
+Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3 Code's UI. T3 Code loads the combined build from `dist/`.
 
 [Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it.
 
 ## Build and load
 
-The build targets **T3 Code 0.1.18**. Use Node 26.15.1, Vite+ 1.9.0, and pnpm 12.26.0 on macOS or Linux. Put `vp` on your PATH or set `T3_VP_BIN` to its absolute path.
+The build targets **T3 Code 0.1.18**. Use Node 26.15.1, Vite+ 1.9.0, and pnpm 12.26.0 on macOS or Linux. Put `vp` on your PATH or set `T3CODE_VP_BIN` to its absolute path.
 
 ```sh
 ./scripts/build-frontend.sh
 ```
 
-The script downloads the pinned T3 source by default. To build from an existing local T3 checkout, pass its path. The checkout must contain the commit pinned in [the build script](scripts/build-frontend.sh). The build uses a Git archive of that commit and ignores working-tree edits.
+The script downloads the pinned T3 Code source by default. To build from an existing local T3 Code checkout, pass its path. The checkout must contain the commit pinned in [the build script](scripts/build-frontend.sh). The build uses a Git archive of that commit and ignores working-tree edits.
 
 ```sh
 ./scripts/build-frontend.sh /path/to/t3code
 ```
 
-In T3 Code, choose **View → Use Custom Frontend…**, select the gitignored `dist/` folder, and click **Trust and Use**. Each successful build replaces the folder, including stale assets. A failed build leaves the previous output available. The script stages T3's source in the system temp directory and removes it on exit by default. Choose **View → Restore Bundled Frontend** to switch back. [T3 custom frontend docs](https://t3.codes/docs/custom-frontends)
+In T3 Code, choose **View → Use Custom Frontend…**, select the gitignored `dist/` folder, and click **Trust and Use**. Each successful build replaces the folder, including stale assets. A failed build leaves the previous output available. The script stages T3 Code's source in the system temp directory and removes it on exit by default. Choose **View → Restore Bundled Frontend** to switch back. [T3 Code custom frontend docs](https://t3.codes/docs/custom-frontends)
 
 ## Project layout
 
@@ -36,48 +36,48 @@ frontend/
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
     right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
   integration/
-    sidebar.tsx             Composes the features used by T3's sidebar
-    sidebar.browser.test.tsx  Tests T3's sidebar with the patch applied
-patches/                    Changes to T3 source for the pinned version
+    sidebar.tsx             Composes the features used by T3 Code's sidebar
+    sidebar.browser.test.tsx  Tests T3 Code's sidebar with the patch applied
+patches/                    Changes to T3 Code source for the pinned version
 scripts/                    Build entry point
-dist/                       Generated frontend selected in T3
+dist/                       Generated frontend selected in T3 Code
 ```
 
 ## Add a frontend feature
 
-1. Add a directory under `frontend/features/` for its code, assets, and tests. In a larger feature, give each part its own folder and keep only shared files at the top, as `persistent-agents/` does. Export what T3 needs from the feature's `index.ts`.
-2. Connect it to T3 in the [patch](#change-the-patch). If one import is enough, import the feature directly, as T3's right panel files do. If a part of T3 combines several features, compose them in an integration module, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
+1. Add a directory under `frontend/features/` for its code, assets, and tests. In a larger feature, give each part its own folder and keep only shared files at the top, as `persistent-agents/` does. Export what T3 Code needs from the feature's `index.ts`.
+2. Connect it to T3 Code in the [patch](#change-the-patch). If one import is enough, import the feature directly, as T3 Code's right panel files do. If a part of T3 Code combines several features, compose them in an integration module, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
 3. Keep feature behavior in the feature directory and use the patch only for the connection. For example, the patch adds the **Collapsible sidebar headings** row to Labs and registers it in settings search.
-4. Run the build to bundle the features together. The script applies the patch for the pinned version to the staged T3 source and copies `frontend/` to `apps/web/src/custom/`.
+4. Run the build to bundle the features together. The script applies the patch for the pinned version to the staged T3 Code source and copies `frontend/` to `apps/web/src/custom/`.
 
 ## Change the patch
 
-Edit the patch through a T3 checkout instead of by hand. These commands add a separate worktree at the pinned version, so your own checkout stays as it is.
+Edit the patch through a T3 Code checkout instead of by hand. These commands add a separate worktree at the pinned version, so your own checkout stays as it is.
 
 ```sh
 custom=/path/to/t3code-custom-frontend
 cd /path/to/t3code
-git worktree add --detach ../t3-patch v0.1.18
-cd ../t3-patch
-git apply "$custom/patches/t3-v0.1.18.patch"
+git worktree add --detach ../t3code-patch v0.1.18
+cd ../t3code-patch
+git apply "$custom/patches/t3code-v0.1.18.patch"
 ```
 
-Edit the T3 files in `t3-patch`, then save the result. If you add a new file there, run `git add -N <file>` first, or the patch leaves it out.
+Edit the T3 Code files in `t3code-patch`, then save the result. If you add a new file there, run `git add -N <file>` first, or the patch leaves it out.
 
 ```sh
-git diff HEAD --full-index > "$custom/patches/t3-v0.1.18.patch"
+git diff HEAD --full-index > "$custom/patches/t3code-v0.1.18.patch"
 ```
 
-Keep `--full-index`. It records the exact file versions that Git needs to merge the patch into a later release. Run `git worktree remove --force ../t3-patch` when you finish.
+Keep `--full-index`. It records the exact file versions that Git needs to merge the patch into a later release. Run `git worktree remove --force ../t3code-patch` when you finish.
 
-## Update to a new T3 release
+## Update to a new T3 Code release
 
-1. Run `git fetch --tags` in your T3 checkout, then add a worktree at the new release tag as shown above.
-2. In that worktree, run `git apply --3way "$custom/patches/t3-v0.1.18.patch"`. Resolve any conflicts and run `git add -u`.
-3. If Git reports that a file doesn't exist, T3 moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
+1. Run `git fetch --tags` in your T3 Code checkout, then add a worktree at the new release tag as shown above.
+2. In that worktree, run `git apply --3way "$custom/patches/t3code-v0.1.18.patch"`. Resolve any conflicts and run `git add -u`.
+3. If Git reports that a file doesn't exist, T3 Code moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
 4. Save the patch under the new version's name with the `git diff` command above, and delete the old patch.
-5. In [the build script](scripts/build-frontend.sh), set `t3_version` to the new version and `t3_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
-6. Update the version numbers in this README. T3's `package.json` lists Node and pnpm, and its `pnpm-workspace.yaml` lists Vite+.
+5. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
+6. Update the version numbers in this README. T3 Code's `package.json` lists Node and pnpm, and its `pnpm-workspace.yaml` lists Vite+.
 7. [Run the tests and type check](#test-the-custom-frontend), then build and check the features in T3 Code.
 
 ## Right panel maximize
@@ -92,9 +92,9 @@ Use **Settings → Labs → Collapsible sidebar headings** to show or hide the h
 
 Persistent Agents shows pinned agent threads as tiles in the **Agents** grid above the thread list in both sidebar layouts. The tiles replace those threads’ pinned rows and stay visible when you filter to another project. Click the **Agents** heading to collapse or expand the grid independently of **Threads** and **Projects**. When collapsed, the grid keeps the open agent’s tile visible, and **+** stays available. The heading remembers its state on this device.
 
-**Settings → Labs → Boring sidebar (group by project)** controls whether the list below uses project folders. [T3 sidebar docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md)
+**Settings → Labs → Boring sidebar (group by project)** controls whether the list below uses project folders. [T3 Code sidebar docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md)
 
-Click **+** next to **Agents**. Enter a **Name** and **Job**, choose the **Machine** and **Model**, and leave **Default workspace** set to **No project, own folder**. T3 creates a dedicated Scratch folder. You can name the target repository later in each assignment. Select a project instead to give the agent that project's checkout as its default workspace. Machines without Scratch support require a project.
+Click **+** next to **Agents**. Enter a **Name** and **Job**, choose the **Machine** and **Model**, and leave **Default workspace** set to **No project, own folder**. T3 Code creates a dedicated Scratch folder. You can name the target repository later in each assignment. Select a project instead to give the agent that project's checkout as its default workspace. Machines without Scratch support require a project.
 
 **Model** defaults to Claude Opus 5.6 at Medium effort, ahead of the project's default model. If no Claude account on the machine can run it, the project's default applies. You can change the model and effort before creating the agent.
 
@@ -108,7 +108,7 @@ Every new agent is told never to post a comment, reply, or review on a pull requ
 
 ### Durable memory
 
-Each new agent keeps its standing job, your preferences, decisions, and open work in `NOTES.md`, so they survive when T3 compacts a long thread. The setup message tells the agent to reread the file at the start of every assignment and update it when something changes. You can read and edit the file yourself. If you move the agent's thread to a project, the file stays where it is and the agent keeps using it. Keep that folder, even if T3's storage cleanup lists it as unused.
+Each new agent keeps its standing job, your preferences, decisions, and open work in `NOTES.md`, so they survive when T3 Code compacts a long thread. The setup message tells the agent to reread the file at the start of every assignment and update it when something changes. You can read and edit the file yourself. If you move the agent's thread to a project, the file stays where it is and the agent keeps using it. Keep that folder, even if T3 Code's storage cleanup lists it as unused.
 
 | Default workspace | Notes file |
 | --- | --- |
@@ -123,23 +123,23 @@ With **Schedule** on, choose how often the agent checks, on which days, and betw
 
 Each check runs in the agent's thread as a new session, which can't see the conversation there. It reads the standing job from `NOTES.md`, covers what is new since the last check, and uses the thread's current model.
 
-- **Something to report:** The agent replies in its thread, and its tile shows an unread dot until you open it, even if later checks find nothing. For that, T3 has to be open on this device between the report and the next check. The agent also saves the report and any drafts in its notes, so you can answer later, even after more checks have run.
+- **Something to report:** The agent replies in its thread, and its tile shows an unread dot until you open it, even if later checks find nothing. For that, T3 Code has to be open on this device between the report and the next check. The agent also saves the report and any drafts in its notes, so you can answer later, even after more checks have run.
 - **Nothing new:** The agent is told to end the check without writing anything, which adds no dot and sends no notification. The check still uses a model turn.
 - **Sending:** During a check, the agent is told not to post or send anything at all as you, only to write drafts. Approving a draft later isn't a request to send it. This is an instruction too, not a permission limit. A check that needs your approval for something, such as a project agent saving its notes, waits for it.
 
-T3 stores the schedule as a scheduled task on the agent's thread. Open the agent and use **Automations** in the thread details card to run a check now, pause the schedule, or edit it. **Run now** ignores the hours. To change the hours of an interval schedule, edit the values at the start of its **Gate script**, such as `days=12345 from=0900 until=1700`. Day 1 is Monday and day 7 is Sunday. Write times as four digits, with `2400` for midnight, and keep the end later than the start, or no check will run. Unpinning or renaming the agent leaves its schedule running. Deleting its thread deletes the schedule too.
+T3 Code stores the schedule as a scheduled task on the agent's thread. Open the agent and use **Automations** in the thread details card to run a check now, pause the schedule, or edit it. **Run now** ignores the hours. To change the hours of an interval schedule, edit the values at the start of its **Gate script**, such as `days=12345 from=0900 until=1700`. Day 1 is Monday and day 7 is Sunday. Write times as four digits, with `2400` for midnight, and keep the end later than the start, or no check will run. Unpinning or renaming the agent leaves its schedule running. Deleting its thread deletes the schedule too.
 
-T3 has to be running on the agent's machine. A check that comes due while the agent is busy waits its turn, so it can start after the hours end. If the machine was asleep, an overdue interval check runs when it wakes, if that is within the hours. T3 skips a once-a-day check that is more than 10 minutes late.
+T3 Code has to be running on the agent's machine. A check that comes due while the agent is busy waits its turn, so it can start after the hours end. If the machine was asleep, an overdue interval check runs when it wakes, if that is within the hours. T3 Code skips a once-a-day check that is more than 10 minutes late.
 
 **Schedule** works on macOS and Linux machines that run T3 Code 0.1.17 or later. To schedule an agent you already have, add a task in **Settings → Scheduled tasks** and choose the agent's thread as its **Destination**.
 
 ### Existing threads
 
-To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current automatic-settling setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it to rename it or use T3’s other thread actions. Remove the prefix or unpin the thread to remove the tile.
+To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current automatic-settling setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it to rename it or use T3 Code’s other thread actions. Remove the prefix or unpin the thread to remove the tile.
 
 ### Work threads
 
-Enable **Settings → Labs → Thread groups** on the agent's machine. Hover over an agent tile to see its work threads. Ask the agent to **launch a new thread** for a task and T3 will group it with the agent. Threads launched on a linked machine can join when Thread groups is enabled there too.
+Enable **Settings → Labs → Thread groups** on the agent's machine. Hover over an agent tile to see its work threads. Ask the agent to **launch a new thread** for a task and T3 Code will group it with the agent. Threads launched on a linked machine can join when Thread groups is enabled there too.
 
 Use **+** in the work threads panel to start a draft in the agent's existing worktree, project checkout, or Scratch workspace. It appears under the agent when you send it. You can also open work threads from their usual sidebar locations.
 
@@ -147,11 +147,11 @@ Use **+** in the work threads panel to start a draft in the agent's existing wor
 
 Right-click a thread in the sidebar or a work threads panel, then choose **Move to agent** and select a destination. The thread appears under the receiving agent and keeps its conversation, project, and worktree. On linked machines, both the thread and the destination agent need **Thread groups** enabled. Use **Remove from group** to unassign a work thread.
 
-Choose **Hand off with a brief** from the same menu. Choose the agent, write what you want it to do, and click **Send brief**. T3 assigns the thread first, then sends a message with a link to the work thread. The message queues if the agent is busy. If sending fails after assignment, the thread stays assigned and **Retry send** retries delivery. For example, hand an audit thread to a maintainer with the instruction “Review the overlap findings and remove only the duplicate tests.”
+Choose **Hand off with a brief** from the same menu. Choose the agent, write what you want it to do, and click **Send brief**. T3 Code assigns the thread first, then sends a message with a link to the work thread. The message queues if the agent is busy. If sending fails after assignment, the thread stays assigned and **Retry send** retries delivery. For example, hand an audit thread to a maintainer with the instruction “Review the overlap findings and remove only the duplicate tests.”
 
 ## Test the custom frontend
 
-Build with `./scripts/build-frontend.sh --keep-staging` to keep the staged T3 source and its dependencies in the system temp directory for debugging or tests. You can pass a local T3 checkout after the flag.
+Build with `./scripts/build-frontend.sh --keep-staging` to keep the staged T3 Code source and its dependencies in the system temp directory for debugging or tests. You can pass a local T3 Code checkout after the flag.
 
 Set `source_dir` to the staged source path printed by the build and run these commands. The first one installs the Chromium version the browser tests use. Afterward, you can remove the stage containing that source directory to reclaim its disk space.
 
@@ -163,6 +163,6 @@ Set `source_dir` to the staged source path printed by the build and run these co
 )
 ```
 
-This runs the custom tests and T3's own sidebar tests. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
+This runs the custom tests and T3 Code's own sidebar tests. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
 
 Run `./node_modules/.bin/effect-tsgo tsc -p apps/web/tsconfig.json --noEmit` from the staged source root to check types. The 0.1.18 release reports upstream diagnostics in `packages/client-runtime/src/connection/routes.ts` and `packages/shared/src/wrappedReport.ts`.

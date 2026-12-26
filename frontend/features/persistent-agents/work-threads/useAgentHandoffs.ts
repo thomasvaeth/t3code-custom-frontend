@@ -37,7 +37,7 @@ export interface HandoffBriefRequest {
 
 /**
  * A brief whose work thread is already assigned to the agent. Retrying the same object repeats its
- * command and message IDs, so T3 can't deliver the brief twice.
+ * command and message IDs, so T3 Code can't deliver the brief twice.
  */
 export interface PreparedHandoffBrief {
   readonly environmentId: EnvironmentId;

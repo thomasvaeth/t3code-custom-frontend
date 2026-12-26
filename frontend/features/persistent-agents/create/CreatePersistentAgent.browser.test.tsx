@@ -254,7 +254,7 @@ it("can finish the schedule after the dialog was closed and the thread was moved
       prompt: expect.stringContaining("/scratch/review/NOTES.md"),
     }),
   });
-  // The same command ID keeps T3 from adding a second schedule.
+  // The same command ID keeps T3 Code from adding a second schedule.
   const paused = { ...first, input: { ...first.input, projectId: home.id, enabled: false } };
   expect(retries).toEqual([paused, paused, paused]);
   expect(isScheduledTask(paused.input)).toBe(true);

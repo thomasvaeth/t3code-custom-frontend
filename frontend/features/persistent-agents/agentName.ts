@@ -7,8 +7,9 @@ export function persistentAgentName(title: string): string | null {
 }
 
 /**
- * The rule that makes a thread an agent: it's pinned and its title starts with the prefix. T3 keeps
- * no other record of agents, so renaming or unpinning the thread turns it back into a regular one.
+ * The rule that makes a thread an agent: it's pinned and its title starts with the prefix. T3 Code
+ * keeps no other record of agents, so renaming or unpinning the thread turns it back into a regular
+ * one.
  */
 export function pinnedAgentName(thread: {
   readonly title: string;

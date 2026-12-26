@@ -35,9 +35,9 @@ import { useUiStateStore } from "~/uiStateStore";
 import { act, render, stubGlobal } from "../../../test/render";
 import { SidebarSectionsSettingsRow } from "../features/sidebar-sections/SidebarSectionsSettingsRow";
 
-// These tests render T3's real sidebar with the patch applied. It reads app-wide state that has no
-// test provider, so they mock the same modules as T3's own Sidebar.browser.test.tsx.
-/* oxlint-disable t3code/no-mock-soup-in-tests -- T3's sidebar has no other way to receive test state */
+// These tests render T3 Code's real sidebar with the patch applied. It reads app-wide state that
+// has no test provider, so they mock the same modules as T3 Code's own Sidebar.browser.test.tsx.
+/* oxlint-disable t3code/no-mock-soup-in-tests -- T3 Code's sidebar has no other way to receive test state */
 vi.mock("~/hooks/useHandleNewThread", { spy: true });
 vi.mock("~/hooks/useThreadRouteTarget", { spy: true });
 vi.mock("~/state/entities", { spy: true });
@@ -745,8 +745,8 @@ describe("custom persistent agents", () => {
           buttons: type === "pointerup" ? 0 : 1,
         }),
       );
-    // T3 cancels a drag when the window resizes, and the resize above can arrive late. Sending the
-    // whole drag at once leaves no gap for it.
+    // T3 Code cancels a drag when the window resizes, and the resize above can arrive late. Sending
+    // the whole drag at once leaves no gap for it.
     await act(() => {
       dispatch(result.element(), "pointerdown", from);
       dispatch(document, "pointermove", to);

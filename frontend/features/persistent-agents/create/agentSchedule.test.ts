@@ -8,7 +8,7 @@ import { DEFAULT_AGENT_SCHEDULE, scheduledTaskTiming, scheduleProblem } from "./
 const workWeek = DEFAULT_AGENT_SCHEDULE;
 const sundayNight = { ...workWeek, days: [0], from: "20:00", until: "00:00" };
 
-/** Runs the script as T3 does, with the machine's clock held at `time`. */
+/** Runs the script as T3 Code does, with the machine's clock held at `time`. */
 function checksAt(gateScript: string, time: string) {
   const at = Date.parse(time) / 1000;
   // The first form is GNU's and the second is macOS's.
@@ -30,7 +30,7 @@ it.each([
   expect(checksAt(scheduledTaskTiming(schedule).gateScript!, time)).toBe(runs);
 });
 
-it("keeps the hours on one line, because T3's editor drops line breaks", () => {
+it("keeps the hours on one line, because T3 Code's editor drops line breaks", () => {
   expect(scheduledTaskTiming(workWeek).gateScript).not.toContain("\n");
 });
 
