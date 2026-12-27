@@ -4,7 +4,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -41,10 +41,15 @@ import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "~/state/server";
 import { persistentAgentName } from "../agentName";
-import { AVATAR_IDS, AVATARS, randomAvatar } from "../avatars/avatars";
-import { PersistentAgentAvatar } from "../avatars/PersistentAgentAvatar";
-import { type AgentSchedule, scheduleProblem, supportsAgentSchedules } from "./agentSchedule";
-import { AgentScheduleFields } from "./AgentScheduleFields";
+import { AvatarPicker } from "../avatars/AvatarPicker";
+import { randomAvatar } from "../avatars/avatars";
+import {
+  type AgentSchedule,
+  DEFAULT_AGENT_SCHEDULE,
+  scheduleProblem,
+  supportsAgentSchedules,
+} from "../schedule/agentSchedule";
+import { AgentScheduleFields } from "../schedule/AgentScheduleFields";
 import { defaultAgentModel } from "./agentSetup";
 import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "./useCreateAgent";
 
@@ -111,9 +116,7 @@ function AgentForm({
   close: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const nameId = useId();
-  const avatarGroupId = useId();
   const jobId = useId();
   const machineId = useId();
   const projectId = useId();
@@ -247,29 +250,7 @@ function AgentForm({
               disabled={locked}
             />
           </div>
-          <fieldset disabled={locked} className="min-w-0">
-            <legend className="mb-1.5 text-sm font-medium">{gt`Avatar`}</legend>
-            <div className="grid grid-cols-3 gap-1.5">
-              {AVATAR_IDS.map((id) => (
-                <label key={id} className="relative min-w-0">
-                  <input
-                    className="peer sr-only"
-                    type="radio"
-                    name={avatarGroupId}
-                    value={id}
-                    checked={avatar === id}
-                    onChange={() => setAvatar(id)}
-                  />
-                  <span className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-border text-muted-foreground hover:bg-muted/50 peer-checked:border-ring peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-default peer-disabled:opacity-60">
-                    <PersistentAgentAvatar avatar={id} className="size-12 shrink-0" />
-                    <span className="w-full truncate px-1 text-center text-2xs">
-                      {messages(AVATARS[id].label)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <AvatarPicker avatar={avatar} onChange={setAvatar} disabled={locked} />
           <div className="grid gap-1.5">
             <Label htmlFor={jobId}>{gt`Job`}</Label>
             <Textarea
@@ -407,6 +388,7 @@ function AgentForm({
           {server && (
             <AgentScheduleFields
               schedule={schedule}
+              initialSchedule={DEFAULT_AGENT_SCHEDULE}
               onChange={setSchedule}
               supported={canSchedule}
               disabled={locked}

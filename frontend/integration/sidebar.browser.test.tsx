@@ -785,6 +785,32 @@ describe("custom persistent agents", () => {
     );
   });
 
+  it("opens Edit agent from an agent's menu only", async () => {
+    using stack = new DisposableStack();
+    setup(stack);
+    const showContextMenu = vi.fn(
+      async (items: readonly ContextMenuItem[]) =>
+        items.find((item) => item.label === "Edit agent…")?.id ?? null,
+    );
+    using _bridge = stubGlobal("desktopBridge", {
+      getClientPlatform: () => "win32",
+      showContextMenu,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const dialog = page.getByRole("dialog", { name: "Edit agent" });
+    await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
+    await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
+    await expect.element(dialog).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Review", exact: true }).click({ button: "right" });
+    await expect.element(dialog).toBeVisible();
+    const labels = showContextMenu.mock.lastCall![0].map((item) => item.label);
+    expect(labels.indexOf("Edit agent…")).toBe(labels.indexOf("Rename…") + 1);
+  });
+
   it("starts a work thread draft in the agent's existing worktree", async () => {
     using stack = new DisposableStack();
     const { agent, group, startDraft } = setup(stack);

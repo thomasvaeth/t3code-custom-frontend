@@ -298,7 +298,7 @@ it("sends the chosen days and time once the schedule can work", async () => {
     timeOfDay: "08:30",
     weekdays: [1, 2, 3, 4, 0],
   });
-  expect(input.gateScript).toBeUndefined();
+  expect(input.gateScript).toBeNull();
 });
 
 it.each([

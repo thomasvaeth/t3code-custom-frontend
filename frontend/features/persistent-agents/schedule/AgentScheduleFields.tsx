@@ -1,6 +1,6 @@
 import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import { msg, useGT, useLocale, useMessages } from "gt-react";
-import { useId } from "react";
+import { useGT, useLocale, useMessages } from "gt-react";
+import { type Ref, useId, useState } from "react";
 
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -16,28 +16,23 @@ import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 import {
   type AgentSchedule,
-  DEFAULT_AGENT_SCHEDULE,
+  FREQUENCIES,
   ONCE_A_DAY,
   scheduleProblem,
+  WEEK,
 } from "./agentSchedule";
-
-const FREQUENCIES = [
-  { minutes: 15, label: msg("Every 15 minutes") },
-  { minutes: 30, label: msg("Every 30 minutes") },
-  { minutes: 60, label: msg("Every hour") },
-  { minutes: ONCE_A_DAY, label: msg("Once a day") },
-] as const;
-
-const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function AgentScheduleFields({
   schedule,
+  initialSchedule,
   onChange,
   supported,
   disabled,
 }: {
   /** null when the agent only works when asked. */
   readonly schedule: AgentSchedule | null;
+  /** What turning the switch on starts with. */
+  readonly initialSchedule: AgentSchedule;
   readonly onChange: (schedule: AgentSchedule | null) => void;
   /** Whether the chosen machine can run schedules. One that is already set has to be turned off. */
   readonly supported: boolean;
@@ -45,6 +40,7 @@ export function AgentScheduleFields({
 }) {
   const gt = useGT();
   const id = useId();
+  const [turnedOn, setTurnedOn] = useState(false);
   const blocked = schedule !== null && !supported;
   return (
     <>
@@ -66,12 +62,20 @@ export function AgentScheduleFields({
           id={`${id}-on`}
           aria-describedby={`${id}-about`}
           checked={schedule !== null}
-          onCheckedChange={(on) => onChange(on ? DEFAULT_AGENT_SCHEDULE : null)}
+          onCheckedChange={(on) => {
+            setTurnedOn(on);
+            onChange(on ? initialSchedule : null);
+          }}
           disabled={disabled || (!supported && !schedule)}
         />
       </div>
       {schedule && supported && (
-        <TimeFields schedule={schedule} onChange={onChange} disabled={disabled} />
+        <TimeFields
+          ref={turnedOn ? scrollIntoView : undefined}
+          schedule={schedule}
+          onChange={onChange}
+          disabled={disabled}
+        />
       )}
     </>
   );
@@ -83,10 +87,12 @@ function scrollIntoView(fields: HTMLElement | null) {
 }
 
 function TimeFields({
+  ref,
   schedule,
   onChange,
   disabled,
 }: {
+  readonly ref: Ref<HTMLDivElement> | undefined;
   readonly schedule: AgentSchedule;
   readonly onChange: (schedule: AgentSchedule) => void;
   readonly disabled: boolean;
@@ -118,7 +124,7 @@ function TimeFields({
   }
 
   return (
-    <div ref={scrollIntoView} className="space-y-4">
+    <div ref={ref} className="space-y-4">
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-frequency`}>{gt`How often`}</Label>
         <Select<number>

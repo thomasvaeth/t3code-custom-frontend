@@ -8,10 +8,9 @@ import {
 } from "../features/persistent-agents";
 
 export {
-  HandoffBriefDialog,
-  isAgentHandoffMenuId,
+  isAgentMenuId,
   resolvePersistentAgentThreads as resolveCustomSidebarThreads,
-  useAgentHandoffs,
+  useAgentThreadMenu,
   useAgentTilesExpanded,
 } from "../features/persistent-agents";
 

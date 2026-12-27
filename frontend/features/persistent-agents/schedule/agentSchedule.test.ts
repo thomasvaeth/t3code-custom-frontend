@@ -1,9 +1,16 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- runs one short shell script.
 import * as NodeChildProcess from "node:child_process";
 
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { expect, it } from "vite-plus/test";
 
-import { DEFAULT_AGENT_SCHEDULE, scheduledTaskTiming, scheduleProblem } from "./agentSchedule";
+import {
+  agentScheduleOf,
+  DEFAULT_AGENT_SCHEDULE,
+  ONCE_A_DAY,
+  scheduledTaskTiming,
+  scheduleProblem,
+} from "./agentSchedule";
 
 const workWeek = DEFAULT_AGENT_SCHEDULE;
 const sundayNight = { ...workWeek, days: [0], from: "20:00", until: "00:00" };
@@ -42,4 +49,46 @@ it.each([
   { hours: "with a cleared time", from: "09:00", until: "", works: false },
 ])("allows only hours a check can run in: $hours", ({ from, until, works }) => {
   expect(scheduleProblem({ ...workWeek, from, until }) === null).toBe(works);
+});
+
+it.each([
+  { kind: "work hours", schedule: workWeek },
+  { kind: "hours up to midnight", schedule: sundayNight },
+  { kind: "once a day", schedule: { ...workWeek, everyMinutes: ONCE_A_DAY, from: "08:30" } },
+])("reads $kind back from the saved task", ({ schedule }) => {
+  expect(agentScheduleOf(scheduledTaskTiming(schedule) as ScheduledTask)).toEqual(schedule);
+});
+
+it("reads a daily time that T3 Code's own form saved", () => {
+  const schedule = { type: "fixed_time", timeOfDay: "9:05" } as const;
+  expect(agentScheduleOf({ schedule })).toMatchObject({
+    everyMinutes: ONCE_A_DAY,
+    days: [1, 2, 3, 4, 5, 6, 0],
+    from: "09:05",
+  });
+});
+
+const { gateScript } = scheduledTaskTiming(workWeek) as { gateScript: string };
+const everyHalfHour = { type: "interval", everyMs: 1_800_000 } as const;
+
+it.each<{ change: string; task: Pick<ScheduledTask, "schedule" | "gateScript"> }>([
+  {
+    change: "another interval",
+    task: { schedule: { type: "interval", everyMs: 60_000 }, gateScript },
+  },
+  { change: "no hours", task: { schedule: everyHalfHour } },
+  {
+    change: "a time that doesn't exist",
+    task: { schedule: everyHalfHour, gateScript: gateScript.replace("0900", "0960") },
+  },
+  {
+    change: "an extra condition",
+    task: { schedule: everyHalfHour, gateScript: `${gateScript} && true` },
+  },
+  {
+    change: "a daily time with a script",
+    task: { schedule: { type: "fixed_time", timeOfDay: "09:00" }, gateScript },
+  },
+])("doesn't read a task that was given $change", ({ task }) => {
+  expect(agentScheduleOf(task)).toBeNull();
 });

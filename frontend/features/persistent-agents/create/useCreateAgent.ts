@@ -17,7 +17,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { agentPrefix } from "../agentName";
 import { type AvatarId, saveAvatar } from "../avatars/avatars";
-import { type AgentSchedule, scheduledTaskTiming } from "./agentSchedule";
+import { type AgentSchedule, agentScheduledTask } from "../schedule/agentSchedule";
 import { agentSetupMessage, scheduledCheckPrompt } from "./agentSetup";
 
 export interface AgentDraft {
@@ -146,23 +146,15 @@ export function useCreateAgent({
       "projection" in result.value ? result.value.projection.thread.worktreePath : null;
     return {
       ref,
-      check: {
-        // T3 Code derives the task's ID from this one, so a retry updates the task instead of
-        // adding another.
-        commandId: CommandId.make(`persistent-agent-schedule-${threadId}`),
+      check: agentScheduledTask({
         title: gt`${name}: scheduled check`,
         prompt: scheduledCheckPrompt({ name, threadId, ownFolder, folder }),
-        enabled: true,
-        ...scheduledTaskTiming(schedule),
+        schedule,
         projectId: targetId,
         threadId,
-        threadMode: "fresh_session",
-        workspaceStrategy: { type: "root" },
         modelSelection: model,
         runtimeMode,
-        interactionMode: "default",
-        creationSource: "web",
-      },
+      }),
     };
   }
 

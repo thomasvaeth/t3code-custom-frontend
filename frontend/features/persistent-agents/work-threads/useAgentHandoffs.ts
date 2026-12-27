@@ -22,7 +22,10 @@ import { pinnedAgentName } from "../agentName";
 import type { PersistentAgent } from "../sidebarThreads";
 import { useWorkThreadGroups } from "./useWorkThreadGroups";
 
-type AgentHandoffMenuId = "agent-handoff" | "agent-handoff-brief" | `agent-handoff:${string}`;
+export type AgentHandoffMenuId =
+  | "agent-handoff"
+  | "agent-handoff-brief"
+  | `agent-handoff:${string}`;
 
 interface HandoffDestination {
   readonly ref: ScopedThreadRef;
