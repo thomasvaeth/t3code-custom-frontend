@@ -149,7 +149,7 @@ T3 Code has to be running on the agent's machine. A check that comes due while t
 
 ### Existing threads
 
-To add an existing thread, rename it to `Agent: Design System` and pin it. The thread keeps its current auto-settle setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it for **Edit agent…** and T3 Code's thread actions. Remove the prefix or unpin the thread to remove the tile.
+To add an existing thread, put `Agent: ` in front of its title and pin it. The thread keeps its current auto-settle setting. The grid hides the prefix and puts three tiles on each row. Click a tile to open its thread, or right-click it for **Edit agent…** and T3 Code's thread actions. Remove the prefix or unpin the thread to remove the tile.
 
 ### Work threads
 

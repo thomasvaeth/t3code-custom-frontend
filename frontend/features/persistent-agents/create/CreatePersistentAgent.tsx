@@ -246,7 +246,7 @@ function AgentForm({
               id={nameId}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder={gt`Design System`}
+              placeholder={gt`Agent name`}
               disabled={locked}
             />
           </div>
@@ -257,7 +257,7 @@ function AgentForm({
               id={jobId}
               value={job}
               onChange={(event) => setJob(event.target.value)}
-              placeholder={gt`Coordinate component builds and get two independent reviews for each change.`}
+              placeholder={gt`What should the agent take care of?`}
               disabled={locked}
             />
           </div>
