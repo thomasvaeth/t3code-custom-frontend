@@ -4,7 +4,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -44,12 +44,12 @@ import { persistentAgentName } from "../agentName";
 import { AvatarPicker } from "../avatars/AvatarPicker";
 import { randomAvatar } from "../avatars/avatars";
 import {
-  type AgentSchedule,
   DEFAULT_AGENT_SCHEDULE,
   scheduleProblem,
   supportsAgentSchedules,
 } from "../schedule/agentSchedule";
 import { AgentScheduleFields } from "../schedule/AgentScheduleFields";
+import { AGENT_ROLES } from "./agentRoles";
 import { defaultAgentModel } from "./agentSetup";
 import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "./useCreateAgent";
 
@@ -59,6 +59,8 @@ interface AgentProps {
   readonly projects: readonly EnvironmentProject[];
   readonly onCreated: (ref: ScopedThreadRef) => void;
 }
+
+type RoleFields = Pick<AgentDraft, "name" | "job" | "schedule">;
 
 export function CreatePersistentAgent(props: AgentProps) {
   const gt = useGT();
@@ -116,22 +118,32 @@ function AgentForm({
   close: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const roleFieldId = useId();
   const nameId = useId();
   const jobId = useId();
   const machineId = useId();
   const projectId = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
-  const [name, setName] = useState("");
+  // An empty string is the form without a role.
+  const [roleName, setRoleName] = useState("");
+  // Every role keeps its own edits, so switching between them never loses what was typed.
+  const [edits, setEdits] = useState<Readonly<Record<string, Partial<RoleFields>>>>({});
+  const role = AGENT_ROLES.find((r) => r.name === roleName);
+  const { name, job, schedule }: RoleFields = {
+    name: role ? messages(role.name) : "",
+    job: role?.job ?? "",
+    schedule: role?.schedule ?? null,
+    ...edits[roleName],
+  };
   const [avatar, setAvatar] = useState(randomAvatar);
-  const [job, setJob] = useState("");
   const [machineValue, setMachineValue] = useState(
     () => machines.find((m) => m.id === preferredMachine)?.id ?? machines[0]?.id,
   );
   // An empty string denotes Scratch. null lets the machine supply the initial choice.
   const [projectValue, setProjectValue] = useState<string | null>(null);
   const [picked, setPicked] = useState<ModelSelection | null>(null);
-  const [schedule, setSchedule] = useState<AgentSchedule | null>(null);
   const { createAgent, error, clearError } = useCreateAgent({
     unfinished,
     setUnfinished,
@@ -201,8 +213,13 @@ function AgentForm({
           schedule,
         }
       : null;
+  const noRole = gt`No role`;
   const scratchLabel = gt`No project, own folder`;
   const selectedProjectLabel = ownFolder ? scratchLabel : project?.title;
+
+  function edit(change: Partial<RoleFields>) {
+    setEdits((all) => ({ ...all, [roleName]: { ...all[roleName], ...change } }));
+  }
 
   function selectMachine(value: EnvironmentId) {
     setMachineValue(value);
@@ -240,12 +257,38 @@ function AgentForm({
         </DialogHeader>
         <DialogPanel>
           <div className="grid gap-1.5">
+            <Label htmlFor={roleFieldId}>{gt`Start from a role`}</Label>
+            <Select<string>
+              value={roleName}
+              onValueChange={(value) => {
+                setRoleName(value ?? "");
+                clearError();
+              }}
+              disabled={locked}
+            >
+              <SelectTrigger id={roleFieldId} aria-describedby={`${roleFieldId}-hint`}>
+                <SelectValue>{role ? messages(role.name) : noRole}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="">{noRole}</SelectItem>
+                {AGENT_ROLES.map((r) => (
+                  <SelectItem key={r.name} value={r.name}>
+                    {messages(r.name)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+            <p id={`${roleFieldId}-hint`} className="text-xs text-muted-foreground">
+              {gt`Fills in the name, job, and schedule. You can still change them.`}
+            </p>
+          </div>
+          <div className="grid gap-1.5">
             <Label htmlFor={nameId}>{gt`Name`}</Label>
             <Input
               ref={nameInput}
               id={nameId}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => edit({ name: event.target.value })}
               placeholder={gt`Agent name`}
               disabled={locked}
             />
@@ -256,7 +299,7 @@ function AgentForm({
             <Textarea
               id={jobId}
               value={job}
-              onChange={(event) => setJob(event.target.value)}
+              onChange={(event) => edit({ job: event.target.value })}
               placeholder={gt`What should the agent take care of?`}
               disabled={locked}
             />
@@ -387,9 +430,10 @@ function AgentForm({
           </div>
           {server && (
             <AgentScheduleFields
+              key={roleName}
               schedule={schedule}
-              initialSchedule={DEFAULT_AGENT_SCHEDULE}
-              onChange={setSchedule}
+              initialSchedule={role?.schedule ?? DEFAULT_AGENT_SCHEDULE}
+              onChange={(next) => edit({ schedule: next })}
               supported={canSchedule}
               disabled={locked}
             />

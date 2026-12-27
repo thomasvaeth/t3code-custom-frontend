@@ -44,7 +44,10 @@ export function AgentScheduleFields({
   const blocked = schedule !== null && !supported;
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
+      <div
+        ref={blocked ? scrollIntoView : undefined}
+        className="flex items-center justify-between gap-3"
+      >
         <div className="grid gap-1">
           <Label htmlFor={`${id}-on`}>{gt`Schedule`}</Label>
           <p
@@ -81,9 +84,9 @@ export function AgentScheduleFields({
   );
 }
 
-/** In a short window the switch is the last thing in view, so its fields would open out of sight. */
-function scrollIntoView(fields: HTMLElement | null) {
-  fields?.scrollIntoView({ block: "nearest" });
+/** The schedule comes last, so a short window could hide its fields or the problem with it. */
+function scrollIntoView(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
 }
 
 function TimeFields({
@@ -127,7 +130,7 @@ function TimeFields({
     <div ref={ref} className="space-y-4">
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-frequency`}>{gt`How often`}</Label>
-        <Select<number>
+        <Select
           value={schedule.everyMinutes}
           onValueChange={(everyMinutes) => {
             if (everyMinutes !== null) onChange({ ...schedule, everyMinutes });

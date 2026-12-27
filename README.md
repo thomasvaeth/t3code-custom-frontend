@@ -30,7 +30,7 @@ frontend/
       agentName.ts          Agent thread title rules
       sidebarThreads.ts     Thread selection and ordering
       useAgentThreadMenu.tsx  Edit and handoff actions in the thread menu
-      create/               Add agent dialog, setup steps, and prompts
+      create/               Add agent dialog, ready-made roles, setup steps, and prompts
       edit/                 Edit agent dialog and the steps that save a schedule
       schedule/             Schedule fields and the scheduled task they describe
       tiles/                Agents grid, its open state, and unread dots
@@ -108,6 +108,12 @@ A built-in **Avatar** is preselected at random for the agent's sidebar tile. The
 Turn on **Schedule** to have the agent do its job at set times without a message from you. It's off by default. See [Schedules](#schedules).
 
 **Add agent** starts a model turn with the job and a request to save it to a notes file, acknowledge it, and wait. This uses the selected provider and the workspace's normal permissions. Setup then pins the thread, turns off auto-settle, and saves the schedule if you set one. If one of those steps fails, click **Retry setup** to finish the existing agent, or **Leave as is** to keep it without the missing steps. If you close the dialog first, **+** brings the unfinished setup back until you reload the page.
+
+### Ready-made roles
+
+**Start from a role** in **Add agent** fills in the name, job, and schedule, which you can still change. Choose **No role** to go back to what you had typed.
+
+The three roles are placeholders with dummy text. Put your own in [agentRoles.ts](frontend/features/persistent-agents/create/agentRoles.ts) and [build again](#build-and-load). Set a role's `schedule` to `null` for none, or to `DEFAULT_AGENT_SCHEDULE` from [agentSchedule.ts](frontend/features/persistent-agents/schedule/agentSchedule.ts) for every 30 minutes from 9 to 5 on weekdays. Existing agents keep the job they were created with.
 
 ### Edit an agent
 

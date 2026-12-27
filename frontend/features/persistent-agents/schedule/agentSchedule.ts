@@ -5,15 +5,15 @@ import { msg } from "gt-react";
 
 /** When an agent does its job without being asked. Times are HH:MM on the agent's machine. */
 export interface AgentSchedule {
-  readonly everyMinutes: number;
-  /** 0 is Sunday. */
+  readonly everyMinutes: (typeof FREQUENCIES)[number]["minutes"];
+  /** At least one. 0 is Sunday. */
   readonly days: readonly number[];
   readonly from: string;
   /** Checks stop at this time, and 00:00 is the end of the day. Once a day ignores it. */
   readonly until: string;
 }
 
-export const ONCE_A_DAY = 24 * 60;
+export const ONCE_A_DAY = 1440 as const;
 
 export const FREQUENCIES = [
   { minutes: 15, label: msg("Every 15 minutes") },
@@ -103,15 +103,16 @@ export function agentScheduleOf({
       gateScript ?? "",
     );
   if (schedule.type !== "interval" || !script) return null;
+  const frequency = FREQUENCIES.find(({ minutes }) => minutes * 60_000 === schedule.everyMs);
+  if (!frequency) return null;
   const [, days = "", fromHour, fromMinute, untilHour, untilMinute] = script;
   const times: AgentSchedule = {
-    everyMinutes: schedule.everyMs / 60_000,
+    everyMinutes: frequency.minutes,
     days: Array.from(days, (day) => Number(day) % 7),
     from: `${fromHour}:${fromMinute}`,
     until: untilHour === "24" ? "00:00" : `${untilHour}:${untilMinute}`,
   };
-  const offered = FREQUENCIES.some(({ minutes }) => minutes === times.everyMinutes);
-  return offered && scheduledTaskTiming(times).gateScript === gateScript ? times : null;
+  return scheduledTaskTiming(times).gateScript === gateScript ? times : null;
 }
 
 const scheduleCommandId = (threadId: ThreadId) =>

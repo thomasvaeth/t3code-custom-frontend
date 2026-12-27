@@ -26,6 +26,20 @@ import { CreatePersistentAgent } from "./CreatePersistentAgent";
 vi.mock("~/state/entities", { spy: true });
 vi.mock("~/state/environments", { spy: true });
 vi.mock("~/state/use-orchestration-command", { spy: true });
+// The test brings its own roles, because the real ones are placeholders that will change.
+vi.mock("./agentRoles", async () => {
+  const { DEFAULT_AGENT_SCHEDULE } = await import("../schedule/agentSchedule");
+  return {
+    AGENT_ROLES: [
+      {
+        name: "Watcher",
+        job: "Watch the build.",
+        schedule: { ...DEFAULT_AGENT_SCHEDULE, from: "08:00" },
+      },
+      { name: "Helper", job: "Help with the docs.", schedule: null },
+    ],
+  };
+});
 /* oxlint-enable t3code/no-mock-soup-in-tests */
 
 const createdAt = "2026-01-01T00:00:00.000Z";
@@ -277,6 +291,35 @@ it("starts with a blank form after leaving an unfinished agent as it is", async 
   await expect.element(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("");
 });
 
+it("keeps what was typed when switching between roles", async () => {
+  await using form = await openDialog();
+  const { dialog, start, saveSchedule } = form;
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  const schedule = dialog.getByRole("switch", { name: "Schedule" });
+  const choose = async (role: string) => {
+    await dialog.getByRole("combobox", { name: "Start from a role" }).click();
+    await page.getByRole("option", { name: role }).click();
+  };
+  await choose("Watcher");
+  await expect.element(schedule).toBeChecked();
+  // Turning it off and on again brings back the role's own hours.
+  await schedule.click();
+  await schedule.click();
+  await name.fill("Night watcher");
+  await choose("Helper");
+  await expect.element(name).toHaveValue("Helper");
+  await expect.element(schedule).not.toBeChecked();
+  await choose("No role");
+  await expect.element(name).toHaveValue("Review");
+  await choose("Watcher");
+  await dialog.getByRole("button", { name: "Add agent" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  const { bootstrap, message } = start.mock.calls[0]![0].input;
+  expect(bootstrap.createThread.title).toBe("Agent: Night watcher");
+  expect(message.text).toContain("Watch the build.");
+  expect(saveSchedule.mock.calls[0]![0].input.gateScript).toContain("from=0800");
+});
+
 it("sends the chosen days and time once the schedule can work", async () => {
   await using form = await openDialog();
   const { dialog, saveSchedule } = form;
@@ -301,18 +344,22 @@ it("sends the chosen days and time once the schedule can work", async () => {
   expect(input.gateScript).toBeNull();
 });
 
+const pickDesktop = ["Machine", "Desktop"] as const;
+const pickWatcher = ["Start from a role", "Watcher"] as const;
+
 it.each([
-  { machine: "an older server", capabilities: {}, os: "darwin" },
-  { machine: "Windows", capabilities: schedules, os: "windows" },
-])("asks to turn off a schedule that $machine can't run", async ({ capabilities, os }) => {
+  { machine: "an older server", capabilities: {}, os: "darwin", picks: [pickDesktop, pickWatcher] },
+  { machine: "Windows", capabilities: schedules, os: "windows", picks: [pickWatcher, pickDesktop] },
+])("asks to turn off a schedule that $machine can't run", async ({ capabilities, os, picks }) => {
   await using form = await openDialog({ capabilities, platform: { os } });
   const { dialog } = form;
   const schedule = dialog.getByRole("switch", { name: "Schedule" });
   const submit = dialog.getByRole("button", { name: "Add agent" });
-  await schedule.click();
-  await dialog.getByRole("combobox", { name: "Machine" }).click();
-  await page.getByRole("option", { name: "Desktop" }).click();
-  await expect.element(dialog.getByText(/can’t run schedules/)).toBeVisible();
+  for (const [field, option] of picks) {
+    await dialog.getByRole("combobox", { name: field }).click();
+    await page.getByRole("option", { name: option }).click();
+  }
+  await expect.element(dialog.getByText(/can’t run schedules/)).toBeInViewport({ ratio: 1 });
   await expect.element(submit).toBeDisabled();
   await schedule.click();
   await expect.element(schedule).toBeDisabled();
