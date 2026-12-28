@@ -2,7 +2,7 @@
 
 Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3 Code's UI. T3 Code loads the combined build from `dist/`.
 
-[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it.
+[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Sidebar subagents](#sidebar-subagents) counts the subagents and side chats of each thread and lists them when you click the count. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it.
 
 ## Build and load
 
@@ -37,6 +37,7 @@ frontend/
       work-threads/         Work threads panel, thread groups, and handoffs
       avatars/              Avatar component and picker, images, animations, and saved choices
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
+    sidebar-subagents/      Subagent and side chat counts on thread rows and the list they open
     right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
   integration/
     sidebar.tsx             Composes the features used by T3 Code's sidebar
@@ -107,6 +108,26 @@ Use **Settings → Labs → Collapsible sidebar headings** to show or hide the h
     <img src="./assets/sidebar-headings-light.png" width="760" alt="The sidebar with the Threads heading expanded and collapsed. The open thread stays visible when the heading is collapsed" />
   </picture>
 </p>
+
+## Sidebar subagents
+
+A thread that started subagents shows how many next to a robot icon on its row in the sidebar. T3 Code's own count covers only the running ones and disappears when they finish. This one stays. While some are running, a blue circle replaces the robot and the number shows how many are running. The number next to the chat icon counts the thread's side chats, such as the ones you start with `/side` or `/btw`.
+
+Click the count to list both inside the thread's row, side chats first. Each one has a line to what it was started from: the thread itself, or a side chat or subagent above it. Those that are running, or have a running one below them, come first in their part of the list. The rest follow, most recent first. A long list starts with the first five rows of each part and a button that shows the rest. Lists close when you reload T3 Code.
+
+Subagents show their status in front of their name. Side chats show theirs at the end of the line, and only while they are working, need you, or have failed.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/sidebar-subagents-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/sidebar-subagents-light.png" />
+    <img src="./assets/sidebar-subagents-light.png" width="760" alt="The sidebar with counts of subagents and side chats on its threads. Clicking a count lists them inside the thread's row, with a line to each" />
+  </picture>
+</p>
+
+Click a subagent or side chat to open it. **Settings → Chat → Open subagents and side chats in** decides whether it opens in the right panel, next to the thread it is listed under, or in the main view. Right-click it to choose either one.
+
+Rows with a single line don't show the count. Those are settled and snoozed threads outside a group, and threads in project folders unless **Settings → Labs → Two-line folder rows** is on. Agent tiles don't show it either. Subagents on a linked machine count only while they run and aren't in the list. To hide the count everywhere, open **Settings → Appearance → Sidebar thread rows**, click **Customize**, and drag **Subagents and side chats** to **Hidden**.
 
 ## Persistent Agents
 
