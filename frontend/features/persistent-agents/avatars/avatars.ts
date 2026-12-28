@@ -4,18 +4,18 @@ import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
 import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
-import demogorgon from "./demogorgon.png";
-import dustin from "./dustin.png";
-import eddie from "./eddie.png";
-import eleven from "./eleven.png";
-import hopper from "./hopper.png";
-import joyce from "./joyce.png";
-import lucas from "./lucas.png";
-import max from "./max.png";
-import mike from "./mike.png";
-import robin from "./robin.png";
-import steve from "./steve.png";
-import will from "./will.png";
+import demogorgon from "./sprites/demogorgon.png";
+import dustin from "./sprites/dustin.png";
+import eddie from "./sprites/eddie.png";
+import eleven from "./sprites/eleven.png";
+import hopper from "./sprites/hopper.png";
+import joyce from "./sprites/joyce.png";
+import lucas from "./sprites/lucas.png";
+import max from "./sprites/max.png";
+import mike from "./sprites/mike.png";
+import robin from "./sprites/robin.png";
+import steve from "./sprites/steve.png";
+import will from "./sprites/will.png";
 
 /** Display order in Add agent. Only multi-frame sprites need a rule in avatars.module.css. */
 export const AVATARS = {
