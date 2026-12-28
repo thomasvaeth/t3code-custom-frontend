@@ -6,7 +6,7 @@ Build multiple frontend features into one custom frontend for T3 Code. Each feat
 
 ## Build and load
 
-The build targets **T3 Code 0.1.18**. Use Node 26.15.1, Vite+ 1.9.0, and pnpm 12.26.0 on macOS or Linux. Put `vp` on your PATH or set `T3CODE_VP_BIN` to its absolute path.
+The build targets **T3 Code 0.1.18**. Use Vite+ 1.9.0 and pnpm 12.26.0 on macOS or Linux, with Node 24 (24.11 or later) or Node 26. T3 Code asks for one exact Node version, so on any other the install prints an `Unsupported engine` warning and carries on. Put `vp` on your PATH or set `T3CODE_VP_BIN` to its absolute path.
 
 ```sh
 ./scripts/build-frontend.sh
@@ -43,6 +43,7 @@ frontend/
     sidebar.browser.test.tsx  Tests T3 Code's sidebar with the patch applied
 patches/                    Changes to T3 Code source for the pinned version
 scripts/                    Build entry point
+assets/                     Pictures in this README, in dark and light
 dist/                       Generated frontend selected in T3 Code
 ```
 
@@ -80,16 +81,32 @@ Keep `--full-index`. It records the exact file versions that Git needs to merge 
 3. If Git reports that a file doesn't exist, T3 Code moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
 4. Save the patch under the new version's name with the `git diff` command above, and delete the old patch.
 5. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
-6. Update the version numbers in this README. T3 Code's `package.json` lists Node and pnpm, and its `pnpm-workspace.yaml` lists Vite+.
+6. Update the version numbers in this README. T3 Code's `package.json` lists pnpm, its `pnpm-workspace.yaml` lists Vite+, and Vite+'s own `package.json` lists the Node versions it accepts.
 7. [Run the tests and type check](#test-the-custom-frontend), then build and check the features in T3 Code.
 
 ## Right panel maximize
 
 Click **Maximize panel** in the right panel controls in a thread or on the Pull Requests page. The panel reopens maximized after you close it, even with no tabs open. Click **Restore panel size** before closing to reopen at the regular width. Each thread saves its own choice. The Pull Requests page forgets it when you leave the page. [Feature source](frontend/features/right-panel-maximize/index.ts)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/right-panel-maximize-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/right-panel-maximize-light.png" />
+    <img src="./assets/right-panel-maximize-light.png" width="920" alt="The right panel at its regular width and maximized, with the Maximize panel and Restore panel size buttons" />
+  </picture>
+</p>
+
 ## Sidebar headings
 
 Use **Settings → Labs → Collapsible sidebar headings** to show or hide the headings. The setting is on by default. **Threads** collapses regular threads in the flat sidebar, including pinned threads, and keeps the open thread visible if it belongs to that section. With **Boring sidebar** on, **Projects** collapses project folders and leaves pinned threads visible above them. Drafts, Agents, and the existing shelves stay accessible. Each heading remembers its own expanded state on this device.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/sidebar-headings-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/sidebar-headings-light.png" />
+    <img src="./assets/sidebar-headings-light.png" width="760" alt="The sidebar with the Threads heading expanded and collapsed. The open thread stays visible when the heading is collapsed" />
+  </picture>
+</p>
 
 ## Persistent Agents
 
@@ -97,9 +114,25 @@ A persistent agent is a pinned T3 Code thread with a name, a standing job, and i
 
 Agents appear as tiles in the **Agents** grid above the thread list in both sidebar layouts. The tiles replace those threads' pinned rows and stay visible when you filter to another project. Click the **Agents** heading to collapse or expand the grid independently of **Threads** and **Projects**. When collapsed, the grid keeps the open agent's tile visible, and **+** stays available. The heading remembers its state on this device.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/agents-grid-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/agents-grid-light.png" />
+    <img src="./assets/agents-grid-light.png" width="800" alt="The Agents grid in the T3 Code sidebar, with six agent tiles in two rows above the Threads heading" />
+  </picture>
+</p>
+
 **Settings → Labs → Boring sidebar (group by project)** controls whether the list below uses project folders. [T3 Code sidebar docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/thread-sidebar.md)
 
 Click **+** next to **Agents**. Enter a **Name** and **Job**, choose the **Machine** and **Model**, and leave **Default workspace** set to **No project, own folder**. T3 Code creates a dedicated Scratch folder. You can name the target repository later in each assignment. Select a project instead to give the agent that project's checkout as its default workspace. Machines without Scratch support require a project.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/agents-add-dialog-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/agents-add-dialog-light.png" />
+    <img src="./assets/agents-add-dialog-light.png" width="906" alt="The Add agent dialog, with a role, name, avatar, job, machine, default workspace, model, and schedule" />
+  </picture>
+</p>
 
 **Model** defaults to Claude Opus 5.6 at Medium effort, ahead of the project's default model. If no Claude account on the machine can run it, the project's default applies. You can change the model and effort before creating the agent.
 
@@ -160,6 +193,14 @@ To add an existing thread, put `Agent: ` in front of its title and pin it. The t
 ### Work threads
 
 Enable **Settings → Labs → Thread groups** on the agent's machine. Hover over an agent tile to see its work threads. Ask the agent to **launch a new thread** for a task and T3 Code will group it with the agent. Threads launched on a linked machine can join when Thread groups is enabled there too.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/agents-work-threads-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/agents-work-threads-light.png" />
+    <img src="./assets/agents-work-threads-light.png" width="890" alt="Hovering over the Review agent's tile opens its work threads panel, which lists three threads marked Working, Done, and Settled" />
+  </picture>
+</p>
 
 Use **+** in the work threads panel to start a draft in the agent's existing worktree, project checkout, or Scratch workspace. It appears under the agent when you send it. You can also open work threads from their usual sidebar locations.
 
