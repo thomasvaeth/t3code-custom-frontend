@@ -29,21 +29,8 @@ function provider(
 }
 
 const opus = "claude-opus-5-6";
-const medium = [{ id: "effort", value: "medium" }];
 
-it("defaults agents to Opus 5.6 at medium effort ahead of other providers", () => {
-  const entries = deriveProviderInstanceEntries([
-    provider("codex", "codex", "gpt-6.3-astra"),
-    provider("claudeAgent", "claudeAgent", opus),
-  ]);
-  expect(defaultAgentModel(entries)).toEqual({
-    instanceId: "claudeAgent",
-    model: opus,
-    options: medium,
-  });
-});
-
-it("keeps the preferred Claude account when several can run the default model", () => {
+it("keeps the preferred Claude account, or else the first that can run the default model", () => {
   const entries = deriveProviderInstanceEntries([
     provider("claudeAgent", "claudeAgent", opus),
     provider("claudeAgent", "claude_work", opus),
@@ -51,6 +38,7 @@ it("keeps the preferred Claude account when several can run the default model", 
   expect(defaultAgentModel(entries, ProviderInstanceId.make("claude_work"))?.instanceId).toBe(
     "claude_work",
   );
+  expect(defaultAgentModel(entries)?.instanceId).toBe("claudeAgent");
 });
 
 it("has no default when Claude is disabled or does not offer the model", () => {

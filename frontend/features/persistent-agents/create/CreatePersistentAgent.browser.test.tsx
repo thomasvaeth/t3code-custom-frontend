@@ -55,13 +55,45 @@ const home: Project = {
   scripts: [],
 };
 const instanceId = ProviderInstanceId.make("codex");
+const codex = {
+  instanceId,
+  driver: ProviderDriverKind.make("codex"),
+  enabled: true,
+  installed: true,
+  status: "ready",
+  auth: { status: "authenticated" },
+  version: null,
+  checkedAt: createdAt,
+  models: [
+    { slug: "default-model", name: "Default model", isCustom: false, capabilities: {} },
+    // Codex's own default, unlike the one chosen for the machine.
+    {
+      slug: "review-model",
+      name: "Review model",
+      isCustom: false,
+      isDefault: true,
+      capabilities: {},
+    },
+  ],
+  slashCommands: [],
+  skills: [],
+} as const;
+const claude = {
+  ...codex,
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  driver: ProviderDriverKind.make("claudeAgent"),
+  models: [{ slug: "claude-opus-5-6", name: "Opus 5.6", isCustom: false, capabilities: {} }],
+};
 const schedules = { scheduledTaskThreadModes: true, scheduledTaskGateScripts: true };
 const isScheduledTask = Schema.is(ScheduledTaskUpsertInput);
 
 const laptop = { capabilities: schedules, platform: { os: "darwin" } };
 
 /** Opens the dialog on the laptop with a name and job filled in. `desktop` adds a second machine. */
-async function openDialog(desktop?: object) {
+async function openDialog({
+  desktop,
+  providers = [codex],
+}: { desktop?: object; providers?: ReadonlyArray<typeof codex | typeof claude> } = {}) {
   const machines = [{ id: home.environmentId, label: "Laptop", environment: laptop as object }];
   if (desktop) {
     machines.push({
@@ -90,36 +122,9 @@ async function openDialog(desktop?: object) {
     ),
   );
   stack.use(
-    vi.spyOn(environments, "useEnvironmentProvidersIgnoringCheckedAt").mockReturnValue(
-      new Map(
-        machines.map(({ id }) => [
-          id,
-          [
-            {
-              instanceId,
-              driver: ProviderDriverKind.make("codex"),
-              enabled: true,
-              installed: true,
-              status: "ready",
-              auth: { status: "authenticated" },
-              version: null,
-              checkedAt: home.createdAt,
-              models: [
-                {
-                  slug: "default-model",
-                  name: "Default model",
-                  isCustom: false,
-                  capabilities: {},
-                },
-                { slug: "review-model", name: "Review model", isCustom: false, capabilities: {} },
-              ],
-              slashCommands: [],
-              skills: [],
-            },
-          ],
-        ]),
-      ),
-    ),
+    vi
+      .spyOn(environments, "useEnvironmentProvidersIgnoringCheckedAt")
+      .mockReturnValue(new Map(machines.map(({ id }) => [id, providers]))),
   );
   const succeeds = () => vi.fn().mockResolvedValue(AsyncResult.success(undefined));
   const scratch = vi.fn().mockResolvedValue(AsyncResult.success({ id: ProjectId.make("scratch") }));
@@ -228,6 +233,18 @@ it.each(["scratch", "project"] as const)("creates an agent in %s", async (worksp
   if (workspace === "project") {
     expect(localStorage.getItem(avatarKey)).toBe(JSON.stringify("demogorgon"));
   }
+});
+
+it("starts with Opus 5.6 at medium effort if a Claude account can run it", async () => {
+  await using form = await openDialog({ providers: [codex, claude] });
+  const { dialog, start } = form;
+  await dialog.getByRole("button", { name: "Add agent" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(start.mock.calls[0]![0].input.bootstrap.createThread.modelSelection).toEqual({
+    instanceId: "claudeAgent",
+    model: "claude-opus-5-6",
+    options: [{ id: "effort", value: "medium" }],
+  });
 });
 
 it("can finish the schedule after the dialog was closed and the thread was moved", async () => {
@@ -351,7 +368,7 @@ it.each([
   { machine: "an older server", capabilities: {}, os: "darwin", picks: [pickDesktop, pickWatcher] },
   { machine: "Windows", capabilities: schedules, os: "windows", picks: [pickWatcher, pickDesktop] },
 ])("asks to turn off a schedule that $machine can't run", async ({ capabilities, os, picks }) => {
-  await using form = await openDialog({ capabilities, platform: { os } });
+  await using form = await openDialog({ desktop: { capabilities, platform: { os } } });
   const { dialog } = form;
   const schedule = dialog.getByRole("switch", { name: "Schedule" });
   const submit = dialog.getByRole("button", { name: "Add agent" });

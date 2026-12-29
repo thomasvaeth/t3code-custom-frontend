@@ -83,7 +83,7 @@ Keep `--full-index`. It records the exact file versions that Git needs to merge 
 4. Save the patch under the new version's name with the `git diff` command above, and delete the old patch.
 5. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
 6. Update the version numbers in this README. T3 Code's `package.json` lists pnpm, its `pnpm-workspace.yaml` lists Vite+, and Vite+'s own `package.json` lists the Node versions it accepts.
-7. [Run the tests and type check](#test-the-custom-frontend), then build and check the features in T3 Code.
+7. [Run the tests, type check, and linter](#test-the-custom-frontend), then build and check the features in T3 Code. A release can add lint rules that report code you haven't changed.
 
 ## Right panel maximize
 
@@ -248,3 +248,15 @@ Set `source_dir` to the staged source path printed by the build and run these co
 This runs the custom tests and T3 Code's own sidebar tests. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
 
 Run `./node_modules/.bin/effect-tsgo tsc -p apps/web/tsconfig.json --noEmit` from the staged source root to check types. The 0.1.18 release reports upstream diagnostics in `packages/client-runtime/src/connection/routes.ts` and `packages/shared/src/wrappedReport.ts`.
+
+Then run T3 Code's linter. It catches React mistakes that the tests and type check can miss, such as an effect with an incomplete dependency list. The first command installs a package that only the linter needs.
+
+```sh
+(
+  cd "$source_dir" || exit 1
+  "${T3CODE_VP_BIN:-vp}" install --frozen-lockfile --filter @t3tools/oxlint-plugin-t3code
+  ./node_modules/.bin/effect-tsgo vp lint apps/web/src
+)
+```
+
+This checks the custom code and the web app files that the patch changes. The 0.1.18 release reports no problems.

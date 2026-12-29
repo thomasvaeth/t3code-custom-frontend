@@ -36,12 +36,13 @@ it("outlines only the active agent tile in the light theme", async () => {
   expect(getComputedStyle(active.element()).boxShadow).not.toContain("inset");
 });
 
-it("keeps work threads open when moving from the agent tile into the popup", async () => {
+it("opens a work thread from an agent's popup and the agent from its tile", async () => {
   const agent = makeThreadFixture({ id: ThreadId.make("design"), title: "Agent: Design" });
+  const work = makeThreadFixture({ id: ThreadId.make("spacing"), title: "Fix spacing" });
   const onOpen = vi.fn();
   await using view = await render(
     <PersistentAgentTiles
-      agents={[{ name: "Design", thread: agent, workThreads: [] }]}
+      agents={[{ name: "Design", thread: agent, workThreads: [work] }]}
       activeThreadKey={null}
       expanded
       onToggle={() => {}}
@@ -53,13 +54,13 @@ it("keeps work threads open when moving from the agent tile into the popup", asy
     />,
   );
   const tile = view.getByRole("button", { name: "Design", exact: true });
-  const workThreads = page.getByRole("region", { name: "Design’s work threads" });
   await tile.hover();
-  await expect.element(workThreads).toBeVisible();
-  await workThreads.getByRole("button", { name: "New thread under Design" }).hover();
-  await expect.element(workThreads).toBeVisible();
+  await page.getByRole("button", { name: "Fix spacing", exact: true }).click();
   await tile.click();
-  expect(onOpen).toHaveBeenCalledExactlyOnceWith(scopeThreadRef(agent.environmentId, agent.id));
+  expect(onOpen.mock.calls).toEqual([
+    [scopeThreadRef(work.environmentId, work.id)],
+    [scopeThreadRef(agent.environmentId, agent.id)],
+  ]);
 });
 
 it("keeps an unread report marked through later checks, until the agent is opened", async () => {
@@ -108,8 +109,12 @@ it("keeps an unread report marked through later checks, until the agent is opene
     );
   for (const latest of [report, nothingNew, stopped]) {
     await using unread = await show(latest, nine);
-    await expect.element(unread.getByRole("button", { name: "Inbox · Done" })).toBeVisible();
+    const tile = unread.getByRole("button", { name: "Inbox · Done" });
+    await expect.element(tile).toBeVisible();
+    expect(tile.element().querySelector(".bg-current")).not.toBeNull();
   }
   await using opened = await show(stopped, noon);
-  await expect.element(opened.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
+  const tile = opened.getByRole("button", { name: "Inbox", exact: true });
+  await expect.element(tile).toBeVisible();
+  expect(tile.element().querySelector(".bg-current")).toBeNull();
 });

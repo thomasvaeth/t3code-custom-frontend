@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { beforeEach, expect, it } from "vite-plus/test";
 
+import { closeRightPanel } from "~/lib/closeRightPanel";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
 const ref = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("thread"));
@@ -18,13 +19,13 @@ it.each([
   else store.show(ref);
 
   store.setMaximized(ref, true);
-  store.close(ref);
+  closeRightPanel(ref, null);
   store.toggleVisibility(ref);
   expect(panel()).toMatchObject({ isOpen: true, maximized: true });
   expect(panel().surfaces).toHaveLength(tabs);
 
   store.setMaximized(ref, false);
-  store.close(ref);
+  closeRightPanel(ref, null);
   store.toggleVisibility(ref);
   expect(panel().isOpen).toBe(true);
   expect(panel().maximized).toBeUndefined();

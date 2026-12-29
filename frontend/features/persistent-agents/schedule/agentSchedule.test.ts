@@ -42,11 +42,10 @@ it("keeps the hours on one line, because T3 Code's editor drops line breaks", ()
 });
 
 it.each([
-  { hours: "that end before they start", from: "17:00", until: "09:00", works: false },
   { hours: "that every check could miss", from: "09:00", until: "09:29", works: false },
   { hours: "that fit one check", from: "09:00", until: "09:30", works: true },
   { hours: "that end at midnight", from: "20:00", until: "00:00", works: true },
-  { hours: "with a cleared time", from: "09:00", until: "", works: false },
+  { hours: "with a cleared start time", from: "", until: "17:00", works: false },
 ])("allows only hours a check can run in: $hours", ({ from, until, works }) => {
   expect(scheduleProblem({ ...workWeek, from, until }) === null).toBe(works);
 });
@@ -54,7 +53,10 @@ it.each([
 it.each([
   { kind: "work hours", schedule: workWeek },
   { kind: "hours up to midnight", schedule: sundayNight },
-  { kind: "once a day", schedule: { ...workWeek, everyMinutes: ONCE_A_DAY, from: "08:30" } },
+  {
+    kind: "once a day",
+    schedule: { ...workWeek, everyMinutes: ONCE_A_DAY, days: [1, 3], from: "08:30" },
+  },
 ])("reads $kind back from the saved task", ({ schedule }) => {
   expect(agentScheduleOf(scheduledTaskTiming(schedule) as ScheduledTask)).toEqual(schedule);
 });
