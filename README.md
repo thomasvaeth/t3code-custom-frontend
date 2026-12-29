@@ -2,7 +2,7 @@
 
 Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3 Code's UI. T3 Code loads the combined build from `dist/`.
 
-[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Sidebar subagents](#sidebar-subagents) counts the subagents and side chats of each thread and lists them when you click the count. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it.
+[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Sidebar subagents](#sidebar-subagents) counts the subagents and side chats of each thread and lists them when you click the count. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it. [No project icon](#no-project-icon) shows the icon you chose for No project when you start or move a thread.
 
 ## Build and load
 
@@ -39,6 +39,7 @@ frontend/
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
     sidebar-subagents/      Subagent and side chat counts on thread rows and the list they open
     right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
+    no-project-icon/        Shows the icon chosen for No project when you start or move a thread
   integration/
     sidebar.tsx             Composes the features used by T3 Code's sidebar
     sidebar.browser.test.tsx  Tests T3 Code's sidebar with the patch applied
@@ -84,6 +85,20 @@ Keep `--full-index`. It records the exact file versions that Git needs to merge 
 5. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
 6. Update the version numbers in this README. T3 Code's `package.json` lists pnpm, its `pnpm-workspace.yaml` lists Vite+, and Vite+'s own `package.json` lists the Node versions it accepts.
 7. [Run the tests, type check, and linter](#test-the-custom-frontend), then build and check the features in T3 Code. A release can add lint rules that report code you haven't changed.
+
+## No project icon
+
+When you start or move a thread, you see the icon you chose for **No project**: in the list of projects, next to **New thread without a project** in the command palette, and in the **Move thread to project** dialog. T3 Code itself [always shows the same icon](https://github.com/pingdotgg/t3code/issues/23757) there.
+
+To choose an icon, open **Settings → Projects**, select **No project**, and click **Choose icon** or **Choose file**. Each machine has its own **No project**, which appears in settings once you've started a thread without a project there. You see the icon from the machine your thread will start on, or from the one it's on when you move it. [Feature source](frontend/features/no-project-icon/NoProjectIcon.tsx)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/no-project-icon-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/no-project-icon-light.png" />
+    <img src="./assets/no-project-icon-light.png" width="800" alt="A brain emoji chosen as the project icon for No project in settings, and the same emoji next to No project in the list of projects when starting a thread" />
+  </picture>
+</p>
 
 ## Right panel maximize
 
