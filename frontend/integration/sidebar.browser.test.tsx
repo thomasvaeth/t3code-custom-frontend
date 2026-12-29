@@ -55,7 +55,6 @@ import { useThreadSelectionStore } from "~/threadSelectionStore";
 import type { Project } from "~/types";
 import { useUiStateStore } from "~/uiStateStore";
 import { act, render, stubGlobal } from "../../../test/render";
-import { SidebarSectionsSettingsRow } from "../features/sidebar-sections/SidebarSectionsSettingsRow";
 import { useOpenLists } from "../features/sidebar-subagents/openLists";
 
 // These tests render T3 Code's real sidebar with the patch applied. It reads app-wide state that
@@ -114,20 +113,20 @@ describe("collapsible sidebar headings", () => {
   it.each([
     { boringSidebarEnabled: false, section: "Threads", expandedKey: "threads-expanded" },
     { boringSidebarEnabled: true, section: "Projects", expandedKey: "projects-expanded" },
-  ])("collapses $section independently and restores its rows when disabled", async (scenario) => {
+  ])("collapses $section independently", async (scenario) => {
     using stack = new DisposableStack();
     const settings = getClientSettings();
     const ui = useUiStateStore.getState();
     stack.defer(() => __setClientSettingsForTests(settings));
     stack.defer(() => useUiStateStore.setState(ui, true));
     const expandedKey = `t3code:sidebar:${scenario.expandedKey}`;
-    for (const key of [expandedKey, "t3code:sidebar:sections-enabled"]) {
-      const previous = localStorage.getItem(key);
-      stack.defer(() =>
-        previous === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous),
-      );
-      localStorage.removeItem(key);
-    }
+    const previous = localStorage.getItem(expandedKey);
+    stack.defer(() =>
+      previous === null
+        ? localStorage.removeItem(expandedKey)
+        : localStorage.setItem(expandedKey, previous),
+    );
+    localStorage.removeItem(expandedKey);
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       boringSidebarEnabled: scenario.boringSidebarEnabled,
@@ -158,7 +157,6 @@ describe("collapsible sidebar headings", () => {
 
     await using screen = await render(
       <SidebarProvider>
-        <SidebarSectionsSettingsRow />
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
@@ -168,7 +166,6 @@ describe("collapsible sidebar headings", () => {
     const activeRow = screen.getByRole("button", { name: /^Thread 0/ });
     const pinnedRow = screen.getByRole("button", { name: /^Thread 1/ });
     const snoozedToggle = screen.getByTestId("sidebar-snoozed-shelf-toggle");
-    const settingsSwitch = screen.getByRole("switch", { name: "Collapsible sidebar headings" });
 
     await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
     if (scenario.boringSidebarEnabled) {
@@ -192,13 +189,6 @@ describe("collapsible sidebar headings", () => {
     await expect.element(snoozedToggle).toBeVisible();
     expect(localStorage.getItem(expandedKey)).toBe("false");
 
-    settingsSwitch.element().focus();
-    await userEvent.keyboard(" ");
-    await expect.element(toggle).not.toBeInTheDocument();
-    await expect.element(activeRow).toBeVisible();
-    settingsSwitch.element().focus();
-    await userEvent.keyboard(" ");
-    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect.element(activeRow).toBeVisible();
   });
@@ -378,11 +368,7 @@ describe("custom persistent agents", () => {
   it("keeps the open Agent or Thread visible while its section is collapsed", async () => {
     using stack = new DisposableStack();
     const { agent, worker, home, workerProject } = setup(stack, { secondAgent: true });
-    for (const key of [
-      "t3code:sidebar:agents-expanded",
-      "t3code:sidebar:threads-expanded",
-      "t3code:sidebar:sections-enabled",
-    ]) {
+    for (const key of ["t3code:sidebar:agents-expanded", "t3code:sidebar:threads-expanded"]) {
       const previous = localStorage.getItem(key);
       stack.defer(() =>
         previous === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous),

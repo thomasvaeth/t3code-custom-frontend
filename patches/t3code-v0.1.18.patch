@@ -88,7 +88,7 @@ index adc6a62ce4484e08a7e88b8bc96b73268c9065fc..5176369861b277319603b46f9016fb5b
          if (ownMove) movedAt.delete(row);
          else movedAt.set(row, now);
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bedad1f293b 100644
+index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d373694166351bbc0ef4 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -166,7 +166,6 @@ import {
@@ -286,17 +286,16 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
      items.push({ kind: "marker", marker: "active-placeholder" });
      items.push(...activeRows);
      if (workingThreads.length > 0) {
-@@ -2629,6 +2694,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2629,6 +2694,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
    const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
    const shelfLayoutKey = [
-+    sidebarSections.enabled,
 +    threadsExpanded,
 +    projectsExpanded,
      workingShelfExpanded,
      snoozedShelfExpanded,
      settledShelfExpanded,
-@@ -2683,7 +2751,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2683,7 +2750,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
    const planDrop = (activeKey: string, overId: string) => {
      const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
@@ -310,7 +309,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
      const outline = groupOutlines.get(activeKey);
      if (outline) {
        const pinned = target.section === "pinned";
-@@ -3387,6 +3460,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3387,6 +3459,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        position: { x: number; y: number },
        source: ContextMenuSource,
        fromSearch = false,
@@ -318,7 +317,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
      ) => {
        void (async () => {
          const api = readLocalApi();
-@@ -3402,10 +3476,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3402,10 +3475,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            await handleMultiSelectContextMenu(position, source);
            return;
          }
@@ -332,7 +331,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
          if (!thread) return;
          const threadWorkspacePath =
            thread.worktreePath ??
-@@ -3413,8 +3488,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3413,8 +3487,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            null;
          const configLoaded = serverConfigs.has(thread.environmentId);
          const isRegeneratingTitle = thread.titleRegeneration != null;
@@ -347,7 +346,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
          const isPinned = thread.pinnedAt != null;
          const snoozePresets = resolveSnoozePresets(
            new Date(),
-@@ -3424,6 +3503,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3424,6 +3502,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -355,7 +354,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
          const clicked = await settlePromise(() =>
            api.contextMenu.show(
              buildSidebarThreadMenuItems(
-@@ -3452,7 +3532,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3452,7 +3531,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                    threadCanStartHandoff(thread.handoff) &&
                    readCanMoveThreads(threadRef.environmentId),
                  canTurnIntoProject: canTurnThreadIntoProject(threadRef),
@@ -364,7 +363,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                  // With Labs off, an open window still offers its way back.
                  canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                  isPoppedOut: wasPoppedOut,
-@@ -3469,13 +3549,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3469,13 +3548,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  confirmsDelete: confirmThreadDelete,
                },
                messages,
@@ -383,7 +382,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
          if (
            threadActionRequiresOperate(clicked.value) &&
            !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
-@@ -3680,7 +3764,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3680,7 +3763,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const navigateToRowKey = (targetRowKey: string | null) => {
          if (!targetRowKey) return false;
          const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -392,7 +391,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
          if (targetDraftId === undefined && !targetThread) return false;
          event.preventDefault();
          event.stopPropagation();
-@@ -3724,6 +3808,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3724,6 +3807,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      orderedRowKeys,
      routeRowKey,
      shortcutPanelRef,
@@ -400,7 +399,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
      threadByKey,
    ]);
  
-@@ -4010,6 +4095,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4010,6 +4094,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                )}
              </div>
            ) : null}
@@ -452,12 +451,12 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
            {showThreadList ? (
              <DndContext
                sensors={dndSensors}
-@@ -4205,6 +4335,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4205,6 +4334,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          onFileDropDraft={handleFileDrop}
                        />,
                      ];
 +                    const threadCount = customSidebar.pinnedThreads.length + activeThreads.length;
-+                    if (sidebarSections.enabled && projectFolders === null && threadCount > 0) {
++                    if (projectFolders === null && threadCount > 0) {
 +                      items.push(
 +                        <SidebarSectionHeading
 +                          key="threads-heading"
@@ -471,11 +470,11 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                      for (const item of sidebarListItems) {
                        if (item.kind === "group") {
                          const outline = groupOutlines.get(item.key);
-@@ -4298,6 +4440,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4298,6 +4439,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          continue;
                        }
                        if (projectFolders !== null && item.marker === "active-placeholder") {
-+                        if (sidebarSections.enabled && hasProjectFolders) {
++                        if (hasProjectFolders) {
 +                          items.push(
 +                            <SidebarSectionHeading
 +                              key="projects-heading"
@@ -490,7 +489,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                          for (const folder of projectFolders) {
                            const folderRow = sidebarFolderRowId(folder.group.projectKey);
                            const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-@@ -4355,6 +4509,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4355,6 +4508,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                        }
                        switch (item.marker) {
                          case "pinned-header":
@@ -498,7 +497,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-header"
-@@ -4366,6 +4521,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4366,6 +4520,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "pinned-divider":
@@ -506,7 +505,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-divider"
-@@ -4377,6 +4533,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4377,6 +4532,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "active-placeholder":
@@ -514,7 +513,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bed
                            items.push(
                              <SidebarSectionPlaceholder
                                key="active-placeholder"
-@@ -4508,6 +4665,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4508,6 +4664,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          </SidebarGroup>
        </SidebarContent>
        <SidebarChromeFooter isElectron={isElectron} />
@@ -571,43 +570,6 @@ index fb75321dc932662fdf63a0824b2137dd73ffe2f0..e144f2415e7b8084a54cb1969e99e70b
    const toggleRightPanelMaximized = () => {
      if (rightPanelState.isOpen) {
        setMaximized((value) => !value);
-diff --git a/apps/web/src/components/settings/LabsSettingsPanel.tsx b/apps/web/src/components/settings/LabsSettingsPanel.tsx
-index 5f0f1b5f39ccc338bf5c878ab293c9b813efc22e..b66739b39b1e01fd1a6bb219cdb96245bad4fb74 100644
---- a/apps/web/src/components/settings/LabsSettingsPanel.tsx
-+++ b/apps/web/src/components/settings/LabsSettingsPanel.tsx
-@@ -12,6 +12,7 @@ import {
- import { T, useGT, useMessages } from "gt-react";
- 
- import { hasCloudPublicConfig } from "~/cloud/publicConfig";
-+import { SidebarSectionsSettingsRow } from "~/custom/features/sidebar-sections/SidebarSectionsSettingsRow";
- import { isElectron } from "~/env";
- import {
-   updateClientSettings,
-@@ -50,6 +51,7 @@ export function LabsSettingsPanel() {
-     <SettingsPageContainer banner={<LabsNotice />}>
-       <SettingsSection id="beta" title={gt`Beta`}>
-         <BoringSidebarRow />
-+        <SidebarSectionsSettingsRow />
-         <ThreadGroupsRow />
-         <ThreadGroupTintRow />
-         <BroadcastModeRow />
-diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index a00f440cc9a659b4c2a72018a9041e0d98541dce..badc88c15472143394edcd9af22fb5761a9e8e3a 100644
---- a/apps/web/src/components/settings/settingsSearch.ts
-+++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -562,6 +562,12 @@ const SETTINGS_SEARCH_ITEMS = [
-     to: "/settings/labs",
-     searchTerms: [msg("beta folders project tree classic sidebar")],
-   },
-+  {
-+    id: "sidebar-section-headings",
-+    title: msg("Collapsible sidebar headings"),
-+    to: "/settings/labs",
-+    searchTerms: [msg("collapse expand fold threads projects sidebar sections")],
-+  },
-   {
-     id: "thread-groups",
-     title: msg("Thread groups"),
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 index c0100efffe19f9567722ba8cd815346a2eb71467..999a8aef6232b73c6c903846c3a782b22adae33f 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx

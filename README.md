@@ -131,7 +131,7 @@ Rows with a single line, such as settled threads, don't show the count. For thre
 
 Click **Threads** to collapse the thread list, including pinned threads. The open thread stays visible. With **Settings → Labs → Boring sidebar (group by project)** on, the heading is **Projects**. It collapses the project folders and leaves pinned threads visible above them.
 
-Each heading remembers its state on this device. To hide the headings, turn off **Settings → Labs → Collapsible sidebar headings**.
+Each heading remembers its state on this device.
 
 <p align="center">
   <picture>
