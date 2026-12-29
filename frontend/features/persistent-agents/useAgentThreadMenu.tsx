@@ -1,10 +1,12 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { pinnedAgentName } from "./agentName";
 import { EditAgentDialog } from "./edit/EditAgentDialog";
+import type { PersistentAgent } from "./sidebarThreads";
 import { HandoffBriefDialog } from "./work-threads/HandoffBriefDialog";
 import {
   type AgentHandoffMenuId,
@@ -19,9 +21,13 @@ export function isAgentMenuId(id: string): id is AgentMenuId {
 }
 
 /** Adds this feature's actions to T3 Code's thread menu and renders the dialogs they open. */
-export function useAgentThreadMenu(...options: Parameters<typeof useAgentHandoffs>) {
+export function useAgentThreadMenu(
+  agents: readonly PersistentAgent[],
+  canEditGroups: (environmentId: EnvironmentId) => boolean,
+  environmentLabels: ReadonlyMap<EnvironmentId, string>,
+) {
   const gt = useGT();
-  const handoffs = useAgentHandoffs(...options);
+  const handoffs = useAgentHandoffs(agents, canEditGroups, environmentLabels);
   const [editing, setEditing] = useState<EnvironmentThreadShell | null>(null);
 
   function menuFor(thread: EnvironmentThreadShell) {

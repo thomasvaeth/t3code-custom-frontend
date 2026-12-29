@@ -72,10 +72,9 @@ export function HandoffBriefDialog({ request, close, prepare, send }: HandoffBri
       close();
     } catch (cause) {
       setError(thrownErrorMessage(cause, messages) ?? gt`Could not complete the handoff.`);
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+    inFlight.current = false;
+    setBusy(false);
   }
 
   return (

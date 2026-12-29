@@ -42,13 +42,9 @@ export function WorkThreadsPanel({
             disabled={opening}
             className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline focus-visible:outline-ring disabled:opacity-50"
             aria-label={gt`New thread under ${agent.name}`}
-            onClick={async () => {
+            onClick={() => {
               setOpening(true);
-              try {
-                await onNewThread(agent);
-              } finally {
-                setOpening(false);
-              }
+              void onNewThread(agent).finally(() => setOpening(false));
             }}
           >
             <PlusIcon aria-hidden className="size-3.5" />

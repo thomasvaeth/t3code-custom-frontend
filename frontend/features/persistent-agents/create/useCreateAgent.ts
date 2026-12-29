@@ -158,6 +158,36 @@ export function useCreateAgent({
     };
   }
 
+  async function finishSetup({ ref, check }: UnfinishedAgent) {
+    const { environmentId, threadId } = ref;
+    const pin = await pinThread({ environmentId, input: { threadId } });
+    if (pin._tag !== "Success") {
+      throw new Error(gt`The agent was created but could not be pinned. Retry to finish setup.`);
+    }
+    const settle = await setAutoSettle({ environmentId, input: { threadId, enabled: false } });
+    if (settle._tag !== "Success") {
+      throw new Error(
+        gt`The agent is pinned, but auto-settle could not be turned off. Retry to finish setup.`,
+      );
+    }
+    if (!check) return;
+    // An unfinished agent may have moved to another project since.
+    const projectId = readThreadShell(ref)?.projectId ?? check.projectId;
+    // The reply to an earlier save may have been lost. T3 Code detaches that schedule from its
+    // thread if `projectId` is out of date, so a retry saves it paused and only turns on an
+    // attached one.
+    const input = { ...check, projectId, enabled: !unfinished };
+    const saved = await saveSchedule({ environmentId, input });
+    let task = saved._tag === "Success" ? saved.value.task : null;
+    if (task?.threadId === threadId && !task.enabled) {
+      const on = await enableSchedule({ environmentId, input: { id: task.id, enabled: true } });
+      task = on._tag === "Success" ? on.value.task : null;
+    }
+    if (task?.threadId !== threadId) {
+      throw new Error(gt`The agent is ready, but its schedule isn’t. Retry to finish setup.`);
+    }
+  }
+
   /** `draft` is null while the form is incomplete, which only matters before the thread exists. */
   async function createAgent(draft: AgentDraft | null) {
     if (inFlight.current || (!unfinished && !draft)) return;
@@ -167,49 +197,18 @@ export function useCreateAgent({
     let agent = unfinished;
     try {
       if (!agent && draft) agent = await startThread(draft);
-      if (!agent) return;
-      const { ref, check } = agent;
-      const target = { environmentId: ref.environmentId, input: { threadId: ref.threadId } };
-      const pin = await pinThread(target);
-      if (pin._tag !== "Success") {
-        setError(gt`The agent was created but could not be pinned. Retry to finish setup.`);
-        return;
+      if (agent) {
+        const { ref } = agent;
+        await finishSetup(agent);
+        agent = null;
+        onCreated(ref);
       }
-      const settle = await setAutoSettle({ ...target, input: { ...target.input, enabled: false } });
-      if (settle._tag !== "Success") {
-        setError(
-          gt`The agent is pinned, but auto-settle could not be turned off. Retry to finish setup.`,
-        );
-        return;
-      }
-      if (check) {
-        // An unfinished agent may have moved to another project since.
-        const projectId = readThreadShell(ref)?.projectId ?? check.projectId;
-        const { environmentId, threadId } = ref;
-        // The reply to an earlier save may have been lost. T3 Code detaches that schedule from its
-        // thread if `projectId` is out of date, so a retry saves it paused and only turns on an
-        // attached one.
-        const input = { ...check, projectId, enabled: !unfinished };
-        const saved = await saveSchedule({ environmentId, input });
-        let task = saved._tag === "Success" ? saved.value.task : null;
-        if (task?.threadId === threadId && !task.enabled) {
-          const on = await enableSchedule({ environmentId, input: { id: task.id, enabled: true } });
-          task = on._tag === "Success" ? on.value.task : null;
-        }
-        if (task?.threadId !== threadId) {
-          setError(gt`The agent is ready, but its schedule isn’t. Retry to finish setup.`);
-          return;
-        }
-      }
-      agent = null;
-      onCreated(ref);
     } catch (cause) {
       setError(thrownErrorMessage(cause, messages) ?? gt`Could not finish adding the agent.`);
-    } finally {
-      setUnfinished(agent);
-      setBusy(false);
-      inFlight.current = false;
     }
+    setUnfinished(agent);
+    setBusy(false);
+    inFlight.current = false;
   }
 
   return { createAgent, error, clearError: () => setError(null) };

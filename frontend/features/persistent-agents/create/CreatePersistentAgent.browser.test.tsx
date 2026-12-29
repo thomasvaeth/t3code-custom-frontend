@@ -208,6 +208,8 @@ it.each(["scratch", "project"] as const)("creates an agent in %s", async (worksp
     expect(scratch).not.toHaveBeenCalled();
   }
   await expect.element(dialog).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Add agent" }).click();
+  await expect.element(dialog).toBeVisible();
   expect(start).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       environmentId: home.environmentId,
@@ -225,10 +227,14 @@ it.each(["scratch", "project"] as const)("creates an agent in %s", async (worksp
       }),
     }),
   );
-  expect(keepOpen).toHaveBeenCalledOnce();
   expect(saveSchedule).not.toHaveBeenCalled();
   expect(created).toHaveBeenCalledOnce();
-  const avatarKey = `t3code:persistent-agent-avatar:${scopedThreadKey(created.mock.calls[0]![0])}`;
+  const ref = created.mock.calls[0]![0];
+  expect(keepOpen).toHaveBeenCalledExactlyOnceWith({
+    environmentId: ref.environmentId,
+    input: { threadId: ref.threadId, enabled: false },
+  });
+  const avatarKey = `t3code:persistent-agent-avatar:${scopedThreadKey(ref)}`;
   stack.defer(() => localStorage.removeItem(avatarKey));
   if (workspace === "project") {
     expect(localStorage.getItem(avatarKey)).toBe(JSON.stringify("demogorgon"));
@@ -255,6 +261,7 @@ it("can finish the schedule after the dialog was closed and the thread was moved
   enableSchedule.mockResolvedValueOnce({ _tag: "Failure" });
   await dialog.getByRole("switch", { name: "Schedule" }).click();
   await dialog.getByRole("button", { name: "Add agent" }).click();
+  await expect.element(dialog.getByRole("alert")).toMatchTextContent("its schedule isn’t");
   await expect.element(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog).not.toBeInTheDocument();
@@ -300,8 +307,8 @@ it("can finish the schedule after the dialog was closed and the thread was moved
 
 it("starts with a blank form after leaving an unfinished agent as it is", async () => {
   await using form = await openDialog();
-  const { dialog, pin } = form;
-  pin.mockResolvedValue({ _tag: "Failure" });
+  const { dialog, keepOpen } = form;
+  keepOpen.mockResolvedValue({ _tag: "Failure" });
   await dialog.getByRole("button", { name: "Add agent" }).click();
   await dialog.getByRole("button", { name: "Leave as is" }).click();
   await page.getByRole("button", { name: "Add agent" }).click();

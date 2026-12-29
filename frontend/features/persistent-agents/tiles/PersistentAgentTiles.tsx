@@ -13,6 +13,7 @@ import { CollapsibleSectionHeader } from "~/components/ui/collapsible-section-he
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
+import { sideChatStatus } from "../../sidebar-subagents";
 import { PersistentAgentTileAvatar } from "../avatars/PersistentAgentAvatar";
 import type { PersistentAgent, WorkThreadsAvailability } from "../sidebarThreads";
 import { WorkThreadsPanel } from "../work-threads/WorkThreadsPanel";
@@ -105,14 +106,15 @@ export function PersistentAgentTiles({
               );
             const selected = key === activeThreadKey;
             const lastVisitedAt = thread.lastVisitedAt ?? undefined;
+            const status = resolveSidebarThreadStatus(thread, lastVisitedAt, null, gt).topStatus;
+            // As on T3 Code's rows, an unread reply comes before the work of side chats.
             const topStatus =
-              resolveSidebarThreadStatus(thread, lastVisitedAt, null, gt).topStatus ??
-              (unreadReplies.has(key)
+              unreadReplies.has(key) && (!status || sideChatStatus(thread, gt))
                 ? {
                     label: gt({ context: "thread status" })`Done`,
                     className: "text-success-foreground",
                   }
-                : null);
+                : status;
             const label = topStatus ? `${name} · ${topStatus.label}` : name;
             return (
               <li key={key} className="min-w-0">

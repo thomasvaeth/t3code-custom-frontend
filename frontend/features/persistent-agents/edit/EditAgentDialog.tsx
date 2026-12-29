@@ -90,10 +90,9 @@ export function EditAgentDialog({
       close();
     } catch (cause) {
       setError(thrownErrorMessage(cause, messages) ?? gt`Could not save the agent.`);
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+    inFlight.current = false;
+    setBusy(false);
   }
 
   return (

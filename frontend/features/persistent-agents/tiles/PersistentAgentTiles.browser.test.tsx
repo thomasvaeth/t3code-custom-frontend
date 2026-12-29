@@ -1,11 +1,16 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { makeThreadFixture } from "~/test-fixtures";
 import { render } from "../../../../../test/render";
+import { showSideChatWork } from "../../sidebar-subagents/sideChatWork";
 import { PersistentAgentTiles } from "./PersistentAgentTiles";
 
 it("outlines only the active agent tile in the light theme", async () => {
@@ -63,18 +68,29 @@ it("opens a work thread from an agent's popup and the agent from its tile", asyn
   ]);
 });
 
-it("keeps an unread report marked through later checks, until the agent is opened", async () => {
+it("keeps an unread report marked through later checks and side chats, until the agent is opened", async () => {
   using stack = new DisposableStack();
   stack.defer(() => localStorage.removeItem("t3code:persistent-agent-unread"));
   const inbox = makeThreadFixture({ id: ThreadId.make("inbox"), title: "Agent: Inbox" });
-  const nine = "2026-01-05T09:00:00.000Z";
-  const noon = "2026-01-05T12:00:00.000Z";
-  const report = { status: "completed", at: "2026-01-05T10:00:00.000Z", quiet: false } as const;
-  const nothingNew = { status: "completed", at: "2026-01-05T10:30:00.000Z", quiet: true } as const;
-  const stopped = { status: "interrupted", at: "2026-01-05T11:00:00.000Z", quiet: false } as const;
+  const sideChatAtWork = makeThreadFixture({
+    id: ThreadId.make("side-chat"),
+    remoteWorking: true,
+    lineage: {
+      rootThreadId: inbox.id,
+      parentThreadId: inbox.id,
+      relationshipToParent: "fork",
+      sideChat: true,
+    },
+  });
+  const at = (hour: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 5, hour));
+  const report = { status: "completed", updatedAt: at(10) } as const;
+  const nothingNew = { status: "completed", latestRunQuiet: true, updatedAt: at(11) } as const;
+  const stopped = { status: "interrupted", updatedAt: at(12) } as const;
+  const running = { status: "running", updatedAt: at(13) } as const;
   const show = (
-    latest: typeof report | typeof nothingNew | typeof stopped,
-    lastVisitedAt: string,
+    latestRun: Partial<OrchestrationV2ThreadShell>,
+    lastVisitedAt: DateTime.Utc,
+    sideChats: ReadonlyArray<EnvironmentThreadShell>,
   ) =>
     render(
       <PersistentAgentTiles
@@ -82,19 +98,15 @@ it("keeps an unread report marked through later checks, until the agent is opene
           {
             name: "Inbox",
             workThreads: [],
-            thread: {
-              ...inbox,
-              lastVisitedAt,
-              latestRun: {
-                runId: RunId.make(latest.at),
-                status: latest.status,
-                requestedAt: null,
-                startedAt: null,
-                completedAt: latest.at,
-                assistantMessageId: null,
-              },
-              source: { ...inbox.source, latestRunQuiet: latest.quiet },
-            },
+            thread: showSideChatWork([
+              presentThreadShell(inbox.environmentId, {
+                ...inbox.source,
+                ...latestRun,
+                latestRunId: RunId.make("run"),
+                lastVisitedAt,
+              }),
+              ...sideChats,
+            ])[0]!,
           },
         ]}
         activeThreadKey={null}
@@ -107,14 +119,17 @@ it("keeps an unread report marked through later checks, until the agent is opene
         onNewWorkThread={async () => {}}
       />,
     );
-  for (const latest of [report, nothingNew, stopped]) {
-    await using unread = await show(latest, nine);
-    const tile = unread.getByRole("button", { name: "Inbox · Done" });
+  for (const [label, latestRun, lastVisitedAt, sideChats] of [
+    ["Inbox · Done", report, at(9), []],
+    ["Inbox · Done", nothingNew, at(9), []],
+    ["Inbox · Done", stopped, at(9), [sideChatAtWork]],
+    ["Inbox · Working", running, at(9), []],
+    ["Inbox · Side chat", stopped, at(14), [sideChatAtWork]],
+    ["Inbox", stopped, at(14), []],
+  ] as const) {
+    await using screen = await show(latestRun, lastVisitedAt, sideChats);
+    const tile = screen.getByRole("button", { name: label, exact: true });
     await expect.element(tile).toBeVisible();
-    expect(tile.element().querySelector(".bg-current")).not.toBeNull();
+    expect(tile.element().querySelectorAll(".bg-current")).toHaveLength(label === "Inbox" ? 0 : 1);
   }
-  await using opened = await show(stopped, noon);
-  const tile = opened.getByRole("button", { name: "Inbox", exact: true });
-  await expect.element(tile).toBeVisible();
-  expect(tile.element().querySelector(".bg-current")).toBeNull();
 });

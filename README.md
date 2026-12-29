@@ -2,7 +2,7 @@
 
 Build multiple frontend features into one custom frontend for T3 Code. Each feature lives in its own directory, and a small patch connects the features to T3 Code's UI. T3 Code loads the combined build from `dist/`.
 
-[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Sidebar subagents](#sidebar-subagents) counts the subagents and side chats of each thread and lists them when you click the count. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it. [No project icon](#no-project-icon) shows the icon you chose for No project when you start or move a thread.
+[Persistent Agents](#persistent-agents) adds an Agents grid to the sidebar. [Sidebar headings](#sidebar-headings) adds collapse controls to the Threads and Projects sections. [Sidebar subagents](#sidebar-subagents) counts the subagents and side chats of each thread and lists them when you click the count. It also shows a thread as working while one of its side chats is. [Right panel maximize](#right-panel-maximize) keeps a maximized right panel maximized when you close and reopen it. [No project icon](#no-project-icon) shows the icon you chose for No project when you start or move a thread.
 
 ## Build and load
 
@@ -37,7 +37,7 @@ frontend/
       work-threads/         Work threads panel, thread groups, and handoffs
       avatars/              Avatar component and picker, images, animations, and saved choices
     sidebar-sections/       Collapsible Threads and Projects headings and their Labs setting
-    sidebar-subagents/      Subagent and side chat counts on thread rows and the list they open
+    sidebar-subagents/      Subagent and side chat counts, the list they open, and side chat status
     right-panel-maximize/   Keeps a maximized right panel maximized when it reopens
     no-project-icon/        Shows the icon chosen for No project when you start or move a thread
   integration/
@@ -141,6 +141,8 @@ Subagents show their status in front of their name. Side chats show theirs at th
 </p>
 
 Click a subagent or side chat to open it. **Settings → Chat → Open subagents and side chats in** decides whether it opens in the right panel, next to the thread it is listed under, or in the main view. Right-click it to choose either one.
+
+If a side chat is still running after you've read its thread's reply, the thread goes under **Working** like any other working thread and says **Side chat**, or **2 side chats** if there are more. The label is gray while they only wait for something, such as a subagent. An unread reply stays **Done** until you open the thread, and anything that needs you comes first. T3 Code's own sidebar [doesn't count side chats as work yet](https://github.com/pingdotgg/t3code/issues/28659).
 
 Rows with a single line don't show the count. Those are settled and snoozed threads outside a group, and threads in project folders unless **Settings → Labs → Two-line folder rows** is on. Agent tiles don't show it either. Subagents on a linked machine count only while they run and aren't in the list. To hide the count everywhere, open **Settings → Appearance → Sidebar thread rows**, click **Customize**, and drag **Subagents and side chats** to **Hidden**.
 
@@ -256,11 +258,12 @@ Set `source_dir` to the staged source path printed by the build and run these co
 (
   cd "$source_dir/apps/web" || exit 1
   ./node_modules/.bin/playwright install chromium
-  ./node_modules/.bin/vp test run src/custom src/components/Sidebar.browser.test.tsx
+  ./node_modules/.bin/vp test run src/custom src/components/Sidebar.browser.test.tsx \
+    src/reactCompilerCoverage.test.ts
 )
 ```
 
-This runs the custom tests and T3 Code's own sidebar tests. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
+This runs the custom tests, T3 Code's own sidebar tests, and its check that React Compiler can optimize every file. The right panel test covers the saved state in threads, so check the layout and the Pull Requests page in T3 Code after you change that feature.
 
 Run `./node_modules/.bin/effect-tsgo tsc -p apps/web/tsconfig.json --noEmit` from the staged source root to check types. The 0.1.18 release reports upstream diagnostics in `packages/client-runtime/src/connection/routes.ts` and `packages/shared/src/wrappedReport.ts`.
 

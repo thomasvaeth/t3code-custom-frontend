@@ -15,7 +15,7 @@ export {
 } from "../features/persistent-agents";
 
 export { SidebarSectionHeading, useSidebarSections } from "../features/sidebar-sections";
-export { watchRowHeights } from "../features/sidebar-subagents";
+export { useThreadsWithSideChatWork, watchRowHeights } from "../features/sidebar-subagents";
 
 export function CustomAgentsSection({
   createAgent,

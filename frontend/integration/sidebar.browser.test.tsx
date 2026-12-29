@@ -5,11 +5,12 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   EMPTY_SHELL_STATE,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type {
@@ -840,13 +841,17 @@ describe("custom persistent agents", () => {
   it("starts a work thread draft in the agent's existing worktree", async () => {
     using stack = new DisposableStack();
     const { agent, group, startDraft } = setup(stack);
+    const opened = Promise.withResolvers<null>();
+    startDraft.mockReturnValueOnce(opened.promise);
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
     await screen.getByRole("button", { name: "Review", exact: true }).hover();
-    await page.getByRole("button", { name: "New thread under Review" }).click();
+    const newThread = page.getByRole("button", { name: "New thread under Review" });
+    await newThread.click();
+    await expect.element(newThread).toBeDisabled();
     expect(startDraft).toHaveBeenCalledExactlyOnceWith(
       scopeProjectRef(agent.environmentId, agent.projectId),
       {
@@ -857,6 +862,8 @@ describe("custom persistent agents", () => {
         startFromOrigin: false,
       },
     );
+    opened.resolve(null);
+    await expect.element(newThread).toBeEnabled();
   });
 });
 
@@ -1217,6 +1224,37 @@ describe("subagents and side chats in the sidebar", () => {
     await expect.element(screen.getByRole("button", { name: /^Question 1/ })).toBeVisible();
   });
 
+  it("shows a thread under Working while its side chats work or wait", async () => {
+    using stack = new DisposableStack();
+    localStorage.setItem("t3code:sidebar:working-expanded", "true");
+    stack.defer(() => localStorage.removeItem("t3code:sidebar:working-expanded"));
+    const { parent, sideChats, listThreads, sidebar } = setup(stack, 0, { sideChats: [{}, {}] });
+    // As in T3 Code, the row reads its thread again, without what the sidebar added to it.
+    vi.mocked(entities.useQuietThreadShell).mockReturnValue(parent);
+    const listSideChats = (...states: ReadonlyArray<Partial<OrchestrationV2ThreadShell>>) =>
+      listThreads([
+        parent,
+        ...states.map((state, index) =>
+          presentThreadShell(parent.environmentId, {
+            ...sideChats[index]!,
+            latestRunId: RunId.make(`run-${index}`),
+            ...state,
+          }),
+        ),
+      ]);
+    const waiting = { pendingBackgroundTasks: [{ taskId: "task", kind: "subagent" }] } as const;
+    listSideChats({ status: "running" }, waiting);
+    await using screen = await render(sidebar);
+    const row = screen.getByRole("button", { name: /^Thread 0/ });
+    await expect.element(row).toHaveAccessibleName(/^Thread 0, 2 side chats,/);
+    expect(row.element().querySelector("svg.lucide-circle-dashed")).not.toBeNull();
+    expect(row.element().closest("li")!.dataset.sidebarSection).toBe("working");
+
+    await act(() => listSideChats({}, waiting));
+    await expect.element(row).toHaveAccessibleName(/^Thread 0, Side chat,/);
+    expect(row.element().querySelector("svg.lucide-circle-dot-dashed")).not.toBeNull();
+  });
+
   it.each([
     { rows: "without the item", settings: { sidebarRowLayout: { hidden: ["subagents"] } } },
     { rows: "in a project folder", settings: { boringSidebarEnabled: true } },
@@ -1275,15 +1313,18 @@ describe("subagents and side chats in the sidebar", () => {
     expect(startsDrag(screen.getByRole("button", { name: /^Thread 0/ }).element())).toBe(true);
   });
 
-  /** Takes a picture. What it returns reads the colors from a point on the screen straight down. */
-  async function takePicture(element: Element) {
-    const png = await page.screenshot({ element, save: false, animations: "disabled" });
+  /**
+   * Takes a picture of the whole page, because vitest can't picture one element if T3 Code opens its
+   * hover card meanwhile. What it returns reads the colors from a point on the screen straight down.
+   */
+  async function takePicture() {
+    const png = await page.screenshot({ save: false, animations: "disabled" });
     const image = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${png}`)).blob(),
     );
     const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
     canvas.drawImage(image, 0, 0);
-    const { left, top } = element.getBoundingClientRect();
+    const { left, top } = document.body.getBoundingClientRect();
     return (x: number, from: number, to = from + 1) => {
       const { data } = canvas.getImageData(x - left, from - top, 1, to - from);
       return Array.from({ length: to - from }, (_, y) => data.slice(y * 4, y * 4 + 3));
@@ -1365,9 +1406,9 @@ describe("subagents and side chats in the sidebar", () => {
     const start = startOf(row.element());
     for (const [name, change] of Object.entries(looks)) {
       await change();
-      const [closed] = (await takePicture(screen.container))(start + 3, middleOf(row.element()));
+      const [closed] = (await takePicture())(start + 3, middleOf(row.element()));
       await setList(true);
-      const colors = await takePicture(screen.container);
+      const colors = await takePicture();
       const listMiddle = middleOf(list.element());
       const down = colors(start + 3, middleOf(row.element()), listMiddle);
       expect(down.filter(differsFrom(closed!)), name).toEqual([]);
@@ -1381,7 +1422,7 @@ describe("subagents and side chats in the sidebar", () => {
     await setList(true);
     const [first, second] = [0, 1].map((index) => list.getByRole("button").nth(index));
     await first!.hover();
-    const colors = await takePicture(screen.container);
+    const colors = await takePicture();
     const shades = [
       colors(start + 3, middleOf(list.element())),
       ...[first!, second!].map((line) =>
@@ -1402,7 +1443,7 @@ describe("subagents and side chats in the sidebar", () => {
     await using screen = await renderInTheme("light", sidebar);
     const list = screen.getByRole("list", { name: `Subagents and side chats of ${parent.title}` });
     await expect.element(list).toBeVisible();
-    const colors = await takePicture(screen.container);
+    const colors = await takePicture();
     const { left, top } = list.element().getBoundingClientRect();
     const isDrawn = differsFrom(colors(left - 3, top)[0]!);
     const rows = list.getByRole("button").elements();
@@ -1460,7 +1501,7 @@ describe("subagents and side chats in the sidebar", () => {
     await row.hover();
     const start = startOf(row.element());
     const lookAt = async (element: Element) => {
-      const colors = await takePicture(screen.container);
+      const colors = await takePicture();
       return {
         edge: colors(start + 1, middleOf(row.element())),
         inside: colors(start + 3, middleOf(element)),

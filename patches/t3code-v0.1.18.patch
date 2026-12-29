@@ -88,10 +88,18 @@ index adc6a62ce4484e08a7e88b8bc96b73268c9065fc..5176369861b277319603b46f9016fb5b
          if (ownMove) movedAt.delete(row);
          else movedAt.set(row, now);
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 51e109708f545aa6c362b861cf95a3241b1f0706..862aab5d9a1373ba2aa7037c0fa85e6a135b2415 100644
+index 51e109708f545aa6c362b861cf95a3241b1f0706..9d3e045e000367fa66650789f7745bedad1f293b 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -276,6 +276,16 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
+@@ -166,7 +166,6 @@ import {
+   useDelegatedUnderParent,
+   useProjects,
+   useServerConfigEnvironmentIds,
+-  useQuietThreadShells,
+   readEnvironmentThreadGroupsEnabled,
+ } from "../state/entities";
+ import { usePagePanelRef } from "../state/pagePanel";
+@@ -276,6 +275,17 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
  import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
  import { onNavigationBlocked } from "../lib/navigationBlockers";
  import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -103,6 +111,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..862aab5d9a1373ba2aa7037c0fa85e6a
 +  useAgentThreadMenu,
 +  useAgentTilesExpanded,
 +  useSidebarSections,
++  useThreadsWithSideChatWork,
 +  watchRowHeights,
 +} from "~/custom/integration/sidebar";
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -116,6 +125,15 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..862aab5d9a1373ba2aa7037c0fa85e6a
    type SidebarProviderEntry,
    type SidebarSweepAction,
  } from "./sidebar/SidebarThreadRow";
+@@ -1236,7 +1247,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const isSearchingThreads = threadSearchQuery.trim().length > 0;
+   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
+   const showThreadList = !isSearchingThreads && !showRecentSearches;
+-  const allThreads = useQuietThreadShells(isSearchingThreads);
++  const allThreads = useThreadsWithSideChatWork(isSearchingThreads);
+   const threads =
+     excludedEnvironmentIds.size === 0
+       ? allThreads
 @@ -1506,7 +1517,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      visibleSnoozedThreads,
      visibleWorkingThreads,
@@ -591,7 +609,7 @@ index a00f440cc9a659b4c2a72018a9041e0d98541dce..badc88c15472143394edcd9af22fb576
      id: "thread-groups",
      title: msg("Thread groups"),
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b182af15657 100644
+index c0100efffe19f9567722ba8cd815346a2eb71467..999a8aef6232b73c6c903846c3a782b22adae33f 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -43,7 +43,6 @@ import {
@@ -602,15 +620,19 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
    CheckIcon,
    CircleAlertIcon,
    CircleCheckIcon,
-@@ -150,6 +149,7 @@ import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
+@@ -150,6 +149,11 @@ import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
  import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
  import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
  import { InlineButton } from "../ui/button";
-+import { useSidebarSubagents } from "~/custom/features/sidebar-subagents";
++import {
++  sideChatStatus,
++  useSidebarSubagents,
++  useThreadWithSideChatWork,
++} from "~/custom/features/sidebar-subagents";
  import { Kbd } from "../ui/kbd";
  import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
  import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-@@ -590,6 +590,9 @@ type SortableThreadRowBag = Pick<
+@@ -590,6 +594,9 @@ type SortableThreadRowBag = Pick<
    "listeners" | "setNodeRef" | "transform" | "transition" | "isDragging"
  >;
  
@@ -620,7 +642,27 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
  export const draftSurfaceClassName = "bg-warning/4 hover:bg-warning/8";
  /** Stronger inside a colored group, whose own tint mutes the amber. */
  const groupedDraftSurfaceClassName = "bg-warning/8 hover:bg-warning/12";
-@@ -954,7 +957,7 @@ type SidebarThreadRowProps = {
+@@ -658,9 +665,7 @@ export function SortableThreadRow(
+     isDragging: isDragging && !contextDrag,
+   };
+   // Quiet shells skip opens increments and running streaming-tick count/preview churn.
+-  const liveThread = useQuietThreadShell(
+-    scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
+-  );
++  const liveThread = useThreadWithSideChatWork(rowProps.thread);
+   // A runtime on the arranged copy but not the run-less live shell is the list's launch overlay.
+   const thread =
+     liveThread === null
+@@ -844,7 +849,7 @@ export function resolveSidebarThreadStatus(
+           woke: isWoke,
+           unread: isUnread,
+         });
+-  return { status, topStatus, isWoke, isUnread };
++  return { status, topStatus: sideChatStatus(thread, gt) ?? topStatus, isWoke, isUnread };
+ }
+ 
+ export function ThreadTopStatusLabel(props: {
+@@ -954,7 +959,7 @@ type SidebarThreadRowProps = {
  };
  
  // Mounted only while renaming, so each rename starts uncommitted.
@@ -629,7 +671,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
    title: string;
    onTitleChange: (title: string) => void;
    onCommit: () => void;
-@@ -1311,7 +1314,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1311,7 +1316,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        !props.isActive &&
        "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
      props.isActive
@@ -638,7 +680,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
        : isSelected || props.sweepAction !== null
          ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
          : hasUnsentDraft
-@@ -1628,8 +1631,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1628,8 +1633,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        other: part`${n} subagents running`,
      },
    )}`;
@@ -658,7 +700,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
        <SharedTooltipTrigger
          render={
            <span
-@@ -1641,10 +1654,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1641,10 +1656,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
          side="top"
          label={subagentsLabel}
        >
@@ -671,7 +713,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
    // The status takes the time's place, wherever the layout puts the time.
    const statusNode = pendingSync ? (
      <PendingSyncLabel />
-@@ -1913,7 +1926,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1913,7 +1928,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
          {...(fileDropHandlers ?? {})}
          className={cn(
            "list-none",
@@ -681,7 +723,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
            sortable?.isDragging && "relative z-20",
            props.followsGroupDrag && "z-20 bg-sidebar",
            // A dragged row sits at the depth the drop gives it.
-@@ -1966,7 +1980,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1966,7 +1982,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                }
                aria-busy={isRegeneratingTitle || undefined}
                className={cn(
@@ -690,7 +732,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
                  outline && skipOffscreenClassName,
                  multiline
                    ? "flex flex-col justify-center px-2.5 py-1.5"
-@@ -2167,6 +2181,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2167,6 +2183,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            </div>
            {multiline ? metaLine : null}
          </ThreadHoverCardTrigger>
@@ -698,7 +740,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
        </li>
      );
    }
-@@ -2180,7 +2195,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2180,7 +2197,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
        // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
        className={cn(
@@ -708,7 +750,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
          sortable?.isDragging && "relative z-20",
          props.dragInGroup && "ps-5",
        )}
-@@ -2200,7 +2216,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2200,7 +2218,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              aria-current={accessibility.current}
              data-testid="sidebar-row-card"
              aria-busy={isRegeneratingTitle || undefined}
@@ -717,7 +759,7 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..80bfc81978825828759100528d8a5b18
              onClick={handleClick}
              onPointerEnter={intentPrefetch.onPointerEnter}
              onPointerLeave={intentPrefetch.onPointerLeave}
-@@ -2357,6 +2373,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2357,6 +2375,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            {metaLine}
          </div>
        </ThreadHoverCardTrigger>
