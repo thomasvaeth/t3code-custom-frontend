@@ -4,6 +4,7 @@ Extra features for the [T3 Code](https://github.com/pingdotgg/t3code) desktop ap
 
 - **[Persistent Agents](#persistent-agents):** Keep agents that remember their job in a sidebar grid, and let them work on a schedule.
 - **[Sidebar subagents](#sidebar-subagents):** See how many subagents and side chats a thread has, and list them in its row.
+- **[Move to Threads](#move-to-threads):** Turn a side chat into a thread of its own.
 - **[Sidebar headings](#sidebar-headings):** Collapse the thread list or the project folders.
 - **[Right panel maximize](#right-panel-maximize):** Close a maximized right panel and it reopens maximized.
 - **[No project icon](#no-project-icon):** See the icon you chose for No project when you start or move a thread.
@@ -126,6 +127,20 @@ Click the count to list them in the row, side chats first, with a line from each
 If a side chat is still running after you've read its thread's reply, the thread appears under **Working** with a **Side chat** label. T3 Code's own sidebar [doesn't count side chats as work yet](https://github.com/pingdotgg/t3code/issues/28659).
 
 Rows with a single line, such as settled threads, don't show the count. For threads in project folders, turn on **Settings → Labs → Two-line folder rows**. To hide the count everywhere, open **Settings → Appearance → Sidebar thread rows**, click **Customize**, and drag **Subagents and side chats** to **Hidden**.
+
+## Move to Threads
+
+When a side chat turns into its own task, right-click it in the sidebar and choose **Move to Threads**, or click the button next to **Add to chat** in the open side chat. The new thread gets the conversation and any unsent message, and starts watching the pull requests that the side chat watched.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/move-to-threads-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/move-to-threads-light.png" />
+    <img src="./assets/move-to-threads-light.png" width="920" alt="A side chat open in the right panel, with the Move to Threads button in its header, and the same conversation as its own thread at the top of the sidebar" />
+  </picture>
+</p>
+
+This forks the side chat and archives the original, which stops anything it left running, such as a dev server. If a scheduled task posts in the side chat, change its **Destination** to the new thread in **Settings → Scheduled tasks**. To get the side chat back, open **Settings → Archive**.
 
 ## Sidebar headings
 

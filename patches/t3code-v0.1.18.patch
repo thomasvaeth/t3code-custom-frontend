@@ -521,6 +521,26 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      </SidebarFolderDrop>
    );
  }
+diff --git a/apps/web/src/components/chat/SideThreadPane.tsx b/apps/web/src/components/chat/SideThreadPane.tsx
+index 54a8f2a130be1c58e5f2cea2ab3f89207db04c86..7538155002c46adb582e2f3771f475c438d95113 100644
+--- a/apps/web/src/components/chat/SideThreadPane.tsx
++++ b/apps/web/src/components/chat/SideThreadPane.tsx
+@@ -64,6 +64,7 @@ import {
+   toSubagentElapsedInput,
+ } from "./threadSubagentsPanel.logic";
+ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
++import { MoveSideChatButton } from "~/custom/features/move-side-chat";
+ 
+ export function SubagentPaneHeader(props: {
+   readonly title: string;
+@@ -396,6 +397,7 @@ export default function SideThreadPane(props: {
+             }
+             side="bottom"
+           />
++          <MoveSideChatButton sideChatRef={threadRef} panelRef={parentRef} />
+           <Button
+             variant="ghost"
+             size="icon-xs"
 diff --git a/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx b/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx
 index b7453294d3ba9fbd32233653163086c9f4e361ba..2e9487637f61e0c7365b720fceab801d61aca185 100644
 --- a/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx

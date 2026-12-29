@@ -1,4 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, MessagesSquareIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import { useThreadRouteRef } from "~/hooks/useThreadRouteTarget";
 import { openSideThread } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
+import { useSideChatMenu } from "../move-side-chat";
 import { BranchItem } from "./BranchItem";
 import type { SideThreads } from "./sideThreads";
 import { SideThreadStatusIcon } from "./SideThreadStatusIcon";
@@ -53,6 +55,7 @@ export function SideThreadList({
   const gt = useGT();
   const messages = useMessages();
   const sideThreadTrigger = useSideThreadTrigger();
+  const showSideChatMenu = useSideChatMenu();
   const openRef = useThreadRouteRef();
   const openKey = openRef && scopedThreadKey(openRef);
   // By default, T3 Code opens these in the right panel next to the open thread.
@@ -90,6 +93,16 @@ export function SideThreadList({
         const description = isSideChat ? gt`Side chat · ${{ status: statusLabel }}` : statusLabel;
         const statusIcon = <SideThreadStatusIcon status={status} request={request} />;
         const current = key === openKey ? "page" : key === panelKey ? "true" : undefined;
+        const open = (intent: SideThreadOpenIntent) => {
+          const place = openSideThread({
+            threadRef,
+            panelRef: parentRef,
+            intent,
+            navigate: onThreadActivate,
+          });
+          // The panel belongs to the parent, so it only shows with the parent open.
+          if (place === "panel" && !parentIsOpen) onThreadActivate(parentRef);
+        };
         return (
           <BranchItem key={key} levels={levels} index={index}>
             <SharedTooltipTrigger
@@ -104,15 +117,9 @@ export function SideThreadList({
                     ROW_CLASS_NAME,
                     current ? OPEN_ROW_CLASS_NAME : IDLE_ROW_CLASS_NAME,
                   )}
-                  {...sideThreadTrigger((intent) => {
-                    const place = openSideThread({
-                      threadRef,
-                      panelRef: parentRef,
-                      intent,
-                      navigate: onThreadActivate,
-                    });
-                    // The panel belongs to the parent, so it only shows with the parent open.
-                    if (place === "panel" && !parentIsOpen) onThreadActivate(parentRef);
+                  {...sideThreadTrigger(open)}
+                  {...(isSideChat && {
+                    onContextMenu: (event) => showSideChatMenu(event, threadRef, parentRef, open),
                   })}
                 />
               }
