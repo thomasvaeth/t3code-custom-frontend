@@ -1,7 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
@@ -132,4 +132,49 @@ it("keeps an unread report marked through later checks and side chats, until the
     await expect.element(tile).toBeVisible();
     expect(tile.element().querySelectorAll(".bg-current")).toHaveLength(label === "Inbox" ? 0 : 1);
   }
+});
+
+it("puts a question mark in the dot of an agent that waits for an answer", async () => {
+  const review = makeThreadFixture({
+    id: ThreadId.make("review"),
+    title: "Agent: Review",
+    remoteWorking: true,
+  });
+  const design = makeThreadFixture({ id: ThreadId.make("design"), title: "Agent: Design" });
+  const asking = presentThreadShell(design.environmentId, {
+    ...design.source,
+    pendingRuntimeRequest: {
+      id: RuntimeRequestId.make("question"),
+      kind: "user_input",
+      createdAt: design.source.updatedAt,
+    },
+  });
+  await using view = await render(
+    <PersistentAgentTiles
+      agents={[
+        { name: "Review", thread: review, workThreads: [] },
+        { name: "Design", thread: asking, workThreads: [] },
+      ]}
+      activeThreadKey={null}
+      expanded
+      onToggle={() => {}}
+      createButton={null}
+      workThreadsAvailability={() => "ready"}
+      onOpen={() => {}}
+      onContextMenu={() => {}}
+      onNewWorkThread={async () => {}}
+    />,
+  );
+  /** The kind of mark on a tile, and where it is within the tile. */
+  const markOn = (name: string) => {
+    const tile = view.getByRole("button", { name, exact: true }).element();
+    const mark = tile.querySelector(".ring-sidebar")!;
+    const box = mark.getBoundingClientRect();
+    const { left, top } = tile.getBoundingClientRect();
+    return [mark.tagName, [box.width, box.height, box.left - left, box.top - top].map(Math.round)];
+  };
+  await expect.element(view.getByRole("button", { name: "Design · Input" })).toBeVisible();
+  const [dot, place] = markOn("Review · Working");
+  expect(dot).toBe("SPAN");
+  expect(markOn("Design · Input")).toEqual(["svg", place]);
 });

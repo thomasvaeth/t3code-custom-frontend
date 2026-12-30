@@ -5,6 +5,7 @@ import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
 
+import { CircleHelpFilledIcon } from "~/components/Icons";
 import {
   resolveSidebarThreadStatus,
   SIDEBAR_ACTIVE_THREAD_CLASS_NAME,
@@ -112,6 +113,7 @@ export function PersistentAgentTiles({
               unreadReplies.has(key) && (!status || sideChatStatus(thread, gt))
                 ? {
                     label: gt({ context: "thread status" })`Done`,
+                    icon: "done" as const,
                     className: "text-success-foreground",
                   }
                 : status;
@@ -154,11 +156,9 @@ export function PersistentAgentTiles({
                     <span aria-hidden className="relative block w-[68%] max-w-[48px] shrink-0">
                       <PersistentAgentTileAvatar threadRef={ref} />
                       {topStatus && (
-                        <span
-                          className={cn(
-                            "absolute -right-1 bottom-0 size-2 rounded-full bg-current ring-2 ring-sidebar",
-                            topStatus.className,
-                          )}
+                        <StatusDot
+                          question={topStatus.icon === "input"}
+                          className={topStatus.className}
                         />
                       )}
                     </span>
@@ -189,5 +189,22 @@ export function PersistentAgentTiles({
         </ul>
       )}
     </section>
+  );
+}
+
+/** The dot on a tile. While the agent waits for an answer, T3 Code's question mark is in it. */
+function StatusDot({
+  question,
+  className,
+}: {
+  readonly question: boolean;
+  readonly className: string;
+}) {
+  const dot = cn("absolute -right-1 bottom-0 size-2 rounded-full ring-2 ring-sidebar", className);
+  return question ? (
+    // Cropped to the icon's circle, which makes it as wide as the dot.
+    <CircleHelpFilledIcon viewBox="1 1 22 22" className={cn(dot, "bg-sidebar")} />
+  ) : (
+    <span className={cn(dot, "bg-current")} />
   );
 }
