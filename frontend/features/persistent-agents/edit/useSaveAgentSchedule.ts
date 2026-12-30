@@ -12,8 +12,8 @@ import { readProject, readThreadShell } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { scheduleAddedMessage, scheduledCheckPrompt } from "../agentMessages";
 import { pinnedAgentName } from "../agentName";
-import { scheduleAddedMessage, scheduledCheckPrompt } from "../create/agentSetup";
 import {
   type AgentSchedule,
   agentScheduledTask,

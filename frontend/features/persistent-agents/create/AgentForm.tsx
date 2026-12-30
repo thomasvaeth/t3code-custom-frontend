@@ -47,7 +47,7 @@ import {
 } from "../schedule/agentSchedule";
 import { AgentScheduleFields } from "../schedule/AgentScheduleFields";
 import { AGENT_ROLES } from "./agentRoles";
-import { defaultAgentModel } from "./agentSetup";
+import { defaultAgentModel } from "./defaultAgentModel";
 import { type AgentDraft, type UnfinishedAgent, useCreateAgent } from "./useCreateAgent";
 
 export interface AgentProps {

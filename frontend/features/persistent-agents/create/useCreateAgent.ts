@@ -15,10 +15,10 @@ import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { agentSetupMessage, scheduledCheckPrompt } from "../agentMessages";
 import { agentPrefix } from "../agentName";
 import { type AvatarId, saveAvatar } from "../avatars/avatars";
 import { type AgentSchedule, agentScheduledTask } from "../schedule/agentSchedule";
-import { agentSetupMessage, scheduledCheckPrompt } from "./agentSetup";
 
 export interface AgentDraft {
   readonly name: string;
