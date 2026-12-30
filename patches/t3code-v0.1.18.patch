@@ -567,6 +567,28 @@ index b7453294d3ba9fbd32233653163086c9f4e361ba..2e9487637f61e0c7365b720fceab801d
                          className="size-4 shrink-0 text-icon-muted"
                        />
                        <T>No project</T>
+diff --git a/apps/web/src/components/chat/V2LifecycleRow.tsx b/apps/web/src/components/chat/V2LifecycleRow.tsx
+index 0f4e161da442d54e02ed7f56830bedb716638e25..be37b29b62bcabdb30b53ece9ed36bb31af18cec 100644
+--- a/apps/web/src/components/chat/V2LifecycleRow.tsx
++++ b/apps/web/src/components/chat/V2LifecycleRow.tsx
+@@ -76,6 +76,7 @@ import {
+ import { formatShortTimestamp } from "../../timestampFormat";
+ import { getTriggerDisplayModelName } from "./providerIconUtils";
+ import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
++import { ForkDivider } from "~/custom/features/move-side-chat";
+ import { cn } from "~/lib/utils";
+ import { ThreadNameLink } from "./ThreadNameLink";
+ import { TimelineSystemDivider } from "./TimelineSystemDivider";
+@@ -151,7 +152,8 @@ export function V2LifecycleRow(props: {
+   if (item.type === "fork") {
+     const relatedThreadId = item.source.type === "run" ? item.source.threadId : item.targetThreadId;
+     return (
+-      <TimelineSystemDivider
++      <ForkDivider
++        item={item}
+         label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
+         icon={GitForkIcon}
+         actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}
 diff --git a/apps/web/src/components/pullRequest/PullRequestsPage.tsx b/apps/web/src/components/pullRequest/PullRequestsPage.tsx
 index fb75321dc932662fdf63a0824b2137dd73ffe2f0..e144f2415e7b8084a54cb1969e99e70bdaadcd22 100644
 --- a/apps/web/src/components/pullRequest/PullRequestsPage.tsx

@@ -130,7 +130,7 @@ Rows with a single line, such as settled threads, don't show the count. For thre
 
 ## Move to Threads
 
-When a side chat turns into its own task, right-click it in the sidebar and choose **Move to Threads**, or click the button next to **Add to chat** in the open side chat. The new thread gets the conversation and any unsent message, and starts watching the pull requests that the side chat watched.
+When a side chat turns into its own task, right-click it in the sidebar and choose **Move to Threads**, or click the button next to **Add to chat** in the open side chat. The new thread gets the conversation and any unsent message, and takes over the side chat's scheduled tasks and pull request watches.
 
 <p align="center">
   <picture>
@@ -140,7 +140,7 @@ When a side chat turns into its own task, right-click it in the sidebar and choo
   </picture>
 </p>
 
-This forks the side chat and archives the original, which stops anything it left running, such as a dev server. If a scheduled task posts in the side chat, change its **Destination** to the new thread in **Settings → Scheduled tasks**. To get the side chat back, open **Settings → Archive**.
+This forks the side chat and deletes the original, which stops anything it left running, such as a dev server. The threads of any subagents it started are deleted too.
 
 ## Sidebar headings
 
