@@ -8,7 +8,7 @@ import {
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { WorkflowCounts } from "@t3tools/contracts/workflow";
+import type { WorkflowCounts, WorkflowRunsSnapshot } from "@t3tools/contracts/workflow";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -52,6 +52,7 @@ vi.mock(
 
 const workflows = page.getByRole("button", { name: /^Workflows/ });
 const scheduledTasks = page.getByRole("button", { name: "Scheduled tasks" });
+const sidebarToggle = page.getByRole("button", { name: "Toggle main sidebar" });
 const laptop = EnvironmentId.make("laptop");
 
 async function connectLaptop(stack: AsyncDisposableStack) {
@@ -107,6 +108,49 @@ it("counts what needs you on every machine and opens a machine that has somethin
   await expect.element(workflows).toHaveAccessibleName("Workflows");
 });
 
+it("leaves the sidebar open on Workflows, with one column while there is no room for two", async () => {
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.removeItem("chat_thread_sidebar_open"));
+  stack.use(installFakeEnvironment([], { settings: { workflowsEnabled: true } }));
+  const snapshot: WorkflowRunsSnapshot = {
+    workflows: [{ name: "triage", version: 1, triggers: [] }],
+    runs: [],
+    questions: [
+      {
+        runId: "run",
+        name: "next-step",
+        request: { title: "What now?", choices: ["Fix it", "Wait", "Ask", "Close it"] },
+        askedAt: "2026-01-01T00:00:00.000Z",
+        thread: null,
+      },
+    ],
+  };
+  stack.use(
+    answerRpc(WS_METHODS.workflowsSubscribe, () =>
+      Stream.concat(Stream.succeed(snapshot), Stream.never),
+    ),
+  );
+  await page.viewport(768, 400);
+  await using _app = await openApp("/workflows?view=queue");
+  const list = page.getByRole("region", { name: "Questions waiting on you" });
+  const question = page.getByRole("region", { name: "The picked question" });
+  const row = list.getByRole("option");
+  await expect.element(row).toBeVisible();
+  await expect.element(sidebarToggle).toHaveAttribute("aria-pressed", "true");
+  await expect.element(question).not.toBeInTheDocument();
+  expect(list.element().getBoundingClientRect().right).toBe(window.innerWidth);
+
+  await row.click();
+  await expect.element(list).not.toBeInTheDocument();
+  await expect
+    .element(question.getByRole("button", { name: /Close it/ }))
+    .toBeInViewport({ ratio: 1 });
+
+  await sidebarToggle.click();
+  await expect.element(list).toBeVisible();
+  await expect.element(question).toBeVisible();
+});
+
 const off = { entry: { enabled: true }, serverConfig: { settings: { workflowsEnabled: false } } };
 const on = { entry: { enabled: true }, serverConfig: { settings: { workflowsEnabled: true } } };
 const unknown = { entry: { enabled: true }, serverConfig: null };
@@ -159,7 +203,7 @@ it("closes the sidebar on a phone and opens Scheduled tasks", async () => {
   using _environment = installFakeEnvironment([]);
   await page.viewport(390, 844);
   await using app = await openApp("/");
-  await page.getByRole("button", { name: "Toggle main sidebar" }).click();
+  await sidebarToggle.click();
   await scheduledTasks.click();
   expect(app.router.latestLocation.pathname).toBe("/settings/scheduled-tasks");
   await expect.element(page.getByRole("dialog", { name: "Threads" })).not.toBeInTheDocument();
