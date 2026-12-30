@@ -14,6 +14,7 @@ import { CollapsibleSectionHeader } from "~/components/ui/collapsible-section-he
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
+import { showsWhileCollapsed } from "../../sidebar-sections";
 import { sideChatStatus } from "../../sidebar-subagents";
 import { PersistentAgentTileAvatar } from "../avatars/PersistentAgentAvatar";
 import type { PersistentAgent, WorkThreadsAvailability } from "../sidebarThreads";
@@ -51,12 +52,9 @@ export function PersistentAgentTiles({
   const gt = useGT();
   const unreadReplies = useUnreadReplies(agents);
   const hasAgents = agents.length > 0;
-  const visibleAgents = expanded
-    ? agents
-    : agents.filter(
-        ({ thread }) =>
-          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === activeThreadKey,
-      );
+  const visibleAgents = agents.filter(
+    ({ thread }) => expanded || showsWhileCollapsed(thread, activeThreadKey),
+  );
   const heading = gt`Agents`;
   return (
     <section aria-label={heading} className="mb-1" data-testid="persistent-agents">

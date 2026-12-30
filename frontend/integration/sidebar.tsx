@@ -14,7 +14,11 @@ export {
   useAgentTilesExpanded,
 } from "../features/persistent-agents";
 
-export { SidebarSectionHeading, useSidebarSections } from "../features/sidebar-sections";
+export {
+  showsWhileCollapsed,
+  SidebarSectionHeading,
+  useSidebarSections,
+} from "../features/sidebar-sections";
 export { useThreadsWithSideChatWork, watchRowHeights } from "../features/sidebar-subagents";
 
 export function CustomAgentsSection({

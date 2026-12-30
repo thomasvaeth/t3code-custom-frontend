@@ -72,6 +72,7 @@ vi.mock(import("~/state/server"), async (original) => {
   const keybindings = compileResolvedKeybindingsConfig([
     { key: "mod+1", command: "thread.jump.1" },
     { key: "mod+2", command: "thread.jump.2" },
+    { key: "mod+3", command: "thread.jump.3" },
     { key: "mod+shift+[", command: "thread.previous" },
   ]);
   return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
@@ -107,6 +108,14 @@ function threadShell(
     projectId,
     title: `Thread ${index}`,
   });
+}
+
+function collapseSections(stack: DisposableStack, sections: ReadonlyArray<"agents" | "threads">) {
+  for (const section of sections) {
+    const key = `t3code:sidebar:${section}-expanded`;
+    stack.defer(() => localStorage.removeItem(key));
+    localStorage.setItem(key, "false");
+  }
 }
 
 describe("collapsible sidebar headings", () => {
@@ -428,6 +437,98 @@ describe("custom persistent agents", () => {
     await expect.element(pinnedRow).not.toBeInTheDocument();
     await threadsToggle.click();
     await expect.element(pinnedRow).toBeVisible();
+  });
+
+  it("keeps Agents and Threads that wait for the user while their section is collapsed", async () => {
+    using stack = new DisposableStack();
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const { agent, worker, home } = setup(stack, { secondAgent: true });
+    collapseSections(stack, ["agents", "threads"]);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(worker.environmentId, worker.id),
+    });
+    stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
+    const [pinned, quietPinned, active, quietActive] = [0, 1, 2, 3].map((index) => ({
+      ...threadShell(home.id, index),
+      pinnedAt: index < 2 ? home.createdAt : null,
+    }));
+    const [, quietAgent] = vi.mocked(entities.useQuietThreadShells)();
+    vi.mocked(entities.useQuietThreadShells).mockReturnValue([
+      { ...agent, hasPendingUserInput: true },
+      { ...pinned!, hasPendingApprovals: true },
+      { ...active!, hasPendingUserInput: true },
+      quietAgent!,
+      quietPinned!,
+      quietActive!,
+      worker,
+    ]);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const rows = screen.getByRole("button", { name: /Review|Spacing|Thread \d/i });
+    await expect
+      .poll(() => rows.elements().map((row) => row.ariaLabel))
+      .toEqual([
+        "Review · Input",
+        "Thread 0, Approval, agent-project",
+        "Thread 2, Input, agent-project",
+        "Fix spacing, worker-project",
+      ]);
+    // Keyboard shortcuts count what shows.
+    for (const [index, { environmentId, id }] of [agent, pinned!, active!].entries()) {
+      await userEvent.keyboard(`{Control>}${index + 1}{/Control}`);
+      await vi.waitFor(() =>
+        expect(screen.router!.state.location.pathname).toBe(`/${environmentId}/${id}`),
+      );
+    }
+  });
+
+  it("ignores a press on a thread that the tile of a waiting agent just moved", async () => {
+    using stack = new DisposableStack();
+    const { agent, home } = setup(stack);
+    collapseSections(stack, ["agents"]);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+    const threads = [0, 1].map((index) => threadShell(home.id, index));
+    vi.mocked(entities.useQuietThreadShells).mockReturnValue([agent, ...threads]);
+    // T3 Code ignores presses on a row for half a second after it moved.
+    let now = 0;
+    stack.use(vi.spyOn(performance, "now")).mockImplementation(() => now);
+    const sidebar = () => (
+      <>
+        <style>{appCss}</style>
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </>
+    );
+    await using screen = await render(sidebar());
+    const [first, second] = threads.map(({ title }) =>
+      screen.getByRole("button", { name: new RegExp(`^${title}\\b`) }),
+    );
+    await expect.element(first!).toBeVisible();
+    const opened: string[] = [];
+    stack.defer(
+      screen.router!.subscribe("onBeforeNavigate", ({ toLocation }) =>
+        opened.push(toLocation.pathname),
+      ),
+    );
+
+    now += 1_000;
+    vi.mocked(entities.useQuietThreadShells).mockReturnValue([
+      { ...agent, hasPendingUserInput: true },
+      ...threads,
+    ]);
+    await screen.rerender(sidebar());
+    await expect.element(screen.getByRole("button", { name: /^Review\b/ })).toBeVisible();
+    await first!.click();
+    now += 1_000;
+    await second!.click();
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    expect(opened).toEqual([`/${home.environmentId}/${threads[1]!.id}`]);
   });
 
   it.each(["new group", "stale assignment", "filtered work thread"] as const)(

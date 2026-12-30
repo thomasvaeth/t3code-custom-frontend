@@ -88,7 +88,7 @@ index adc6a62ce4484e08a7e88b8bc96b73268c9065fc..5176369861b277319603b46f9016fb5b
          if (ownMove) movedAt.delete(row);
          else movedAt.set(row, now);
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d373694166351bbc0ef4 100644
+index 51e109708f545aa6c362b861cf95a3241b1f0706..e214483aec888b97938fe367abafdcbc4368234d 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -166,7 +166,6 @@ import {
@@ -99,7 +99,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
    readEnvironmentThreadGroupsEnabled,
  } from "../state/entities";
  import { usePagePanelRef } from "../state/pagePanel";
-@@ -276,6 +275,17 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
+@@ -276,6 +275,18 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
  import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
  import { onNavigationBlocked } from "../lib/navigationBlockers";
  import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -107,6 +107,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
 +  CustomAgentsSection,
 +  isAgentMenuId,
 +  resolveCustomSidebarThreads,
++  showsWhileCollapsed,
 +  SidebarSectionHeading,
 +  useAgentThreadMenu,
 +  useAgentTilesExpanded,
@@ -117,7 +118,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
  import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
  import {
-@@ -295,6 +305,7 @@ import {
+@@ -295,6 +306,7 @@ import {
  } from "./sidebar/SidebarSearchResults";
  import {
    SortableThreadRow,
@@ -125,7 +126,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
    type SidebarProviderEntry,
    type SidebarSweepAction,
  } from "./sidebar/SidebarThreadRow";
-@@ -1236,7 +1247,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1236,7 +1248,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const isSearchingThreads = threadSearchQuery.trim().length > 0;
    const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
    const showThreadList = !isSearchingThreads && !showRecentSearches;
@@ -134,7 +135,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
    const threads =
      excludedEnvironmentIds.size === 0
        ? allThreads
-@@ -1506,7 +1517,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1506,7 +1518,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      visibleSnoozedThreads,
      visibleWorkingThreads,
      orderedThreadKeys: allOrderedThreadKeys,
@@ -143,7 +144,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      settledThreadKeys,
      snoozedThreadKeys,
      sectionByThreadKey,
-@@ -1532,18 +1543,61 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1532,18 +1544,63 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
    });
  
@@ -158,11 +159,13 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
 +  const sidebarSections = useSidebarSections();
 +  const threadsExpanded = projectFolders !== null || sidebarSections.threadsExpanded;
 +  const projectsExpanded = projectFolders === null || sidebarSections.projectsExpanded;
++  const staysVisible = (thread: EnvironmentThreadShell) =>
++    showsWhileCollapsed(thread, routeRowThreadKey);
 +  const visiblePinnedThreads = threadsExpanded
 +    ? customSidebar.pinnedThreads
-+    : routeThreadOnly(customSidebar.pinnedThreads, routeRowThreadKey);
++    : customSidebar.pinnedThreads.filter(staysVisible);
 +  const visibleActiveThreads = !threadsExpanded
-+    ? routeThreadOnly(activeThreads, routeRowThreadKey)
++    ? activeThreads.filter(staysVisible)
 +    : projectsExpanded
 +      ? activeThreads
 +      : EMPTY_THREADS;
@@ -201,27 +204,27 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
 +        threadsExpanded && projectsExpanded
 +          ? customSidebar.orderedThreadKeys
 +          : customSidebar.orderedThreadKeys.filter((key) => {
-+              if (!threadsExpanded && key === routeRowThreadKey) return true;
++              if (!threadsExpanded && staysVisible(allThreadsByKey.get(key)!)) return true;
 +              const section = sectionByThreadKey.get(key);
 +              return section !== "active" && (threadsExpanded || section !== "pinned");
 +            }),
        settledThreads,
        loadedThreads: threads,
      });
-@@ -1692,7 +1746,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1692,7 +1749,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    // Search hides them, so they drop out while it is open.
    const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
    const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
 -  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
-+  const visibleAgentKeys = [...agentThreadsByKey.keys()].filter(
-+    (key) => agentsExpanded || key === routeRowThreadKey,
-+  );
++  const visibleAgentKeys = [...agentThreadsByKey.values()]
++    .filter((thread) => agentsExpanded || staysVisible(thread))
++    .map(threadShellKey);
 +  const navigationThreadKeys = [...visibleAgentKeys, ...orderedThreadKeys];
 +  const orderedRowKeys = [...draftIdByRowKey.keys(), ...navigationThreadKeys];
    const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
    const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
  
-@@ -1922,8 +1980,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1922,8 +1983,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      wrap = true,
    ): (() => void) | null => {
      if (readRouteThreadKey(router) !== threadKey) return null;
@@ -232,7 +235,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      const settledKeys = settledThreadKeysRef.current;
      const snoozedKeys = snoozedThreadKeysRef.current;
      const anchorKey = routeThreadKey === threadKey ? routeRowThreadKey : null;
-@@ -1935,7 +1993,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1935,7 +1996,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
              ...orderedKeys.slice(currentIndex + 1),
              ...(wrap ? orderedKeys.slice(0, currentIndex) : []),
            ].flatMap((key) => {
@@ -241,7 +244,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
              return thread &&
                !settledKeys.has(key) &&
                !snoozedKeys.has(key) &&
-@@ -2065,7 +2123,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2065,7 +2126,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    ];
    const attachListMotionRef = (node: HTMLUListElement) => {
      threadListRef.current = node;
@@ -252,7 +255,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      listMotionRef.current = motion;
      motion.update(false);
      const shiftGuard = createSidebarShiftGuard(node);
-@@ -2140,6 +2200,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2140,6 +2203,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      const selected = useThreadSelectionStore.getState().selectedThreadKeys;
      const keys = selected.has(key) ? [...selected] : [key];
      return keys.flatMap((candidate) => {
@@ -260,7 +263,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
        const ref = parseScopedThreadKey(candidate);
        return ref ? [ref] : [];
      });
-@@ -2405,7 +2466,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2405,7 +2469,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        16;
      // dnd-kit compensates for the headers above the lifted row once, on pickup.
      dragScrollRef.current =
@@ -273,7 +276,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          ? {
              viewport,
              top: viewport.scrollTop,
-@@ -2561,10 +2626,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2561,10 +2629,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        return [];
      }
      const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
@@ -286,16 +289,17 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      items.push({ kind: "marker", marker: "active-placeholder" });
      items.push(...activeRows);
      if (workingThreads.length > 0) {
-@@ -2629,6 +2694,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2629,6 +2697,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
    const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
    const shelfLayoutKey = [
++    visibleAgentKeys.length,
 +    threadsExpanded,
 +    projectsExpanded,
      workingShelfExpanded,
      snoozedShelfExpanded,
      settledShelfExpanded,
-@@ -2683,7 +2750,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2683,7 +2754,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
    const planDrop = (activeKey: string, overId: string) => {
      const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
@@ -309,7 +313,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      const outline = groupOutlines.get(activeKey);
      if (outline) {
        const pinned = target.section === "pinned";
-@@ -3387,6 +3459,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3387,6 +3463,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        position: { x: number; y: number },
        source: ContextMenuSource,
        fromSearch = false,
@@ -317,7 +321,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      ) => {
        void (async () => {
          const api = readLocalApi();
-@@ -3402,10 +3475,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3402,10 +3479,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            await handleMultiSelectContextMenu(position, source);
            return;
          }
@@ -331,7 +335,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          if (!thread) return;
          const threadWorkspacePath =
            thread.worktreePath ??
-@@ -3413,8 +3487,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3413,8 +3491,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            null;
          const configLoaded = serverConfigs.has(thread.environmentId);
          const isRegeneratingTitle = thread.titleRegeneration != null;
@@ -346,7 +350,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          const isPinned = thread.pinnedAt != null;
          const snoozePresets = resolveSnoozePresets(
            new Date(),
-@@ -3424,6 +3502,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3424,6 +3506,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -354,7 +358,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          const clicked = await settlePromise(() =>
            api.contextMenu.show(
              buildSidebarThreadMenuItems(
-@@ -3452,7 +3531,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3452,7 +3535,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                    threadCanStartHandoff(thread.handoff) &&
                    readCanMoveThreads(threadRef.environmentId),
                  canTurnIntoProject: canTurnThreadIntoProject(threadRef),
@@ -363,7 +367,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                  // With Labs off, an open window still offers its way back.
                  canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                  isPoppedOut: wasPoppedOut,
-@@ -3469,13 +3548,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3469,13 +3552,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  confirmsDelete: confirmThreadDelete,
                },
                messages,
@@ -382,7 +386,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          if (
            threadActionRequiresOperate(clicked.value) &&
            !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
-@@ -3680,7 +3763,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3680,7 +3767,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        const navigateToRowKey = (targetRowKey: string | null) => {
          if (!targetRowKey) return false;
          const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -391,7 +395,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
          if (targetDraftId === undefined && !targetThread) return false;
          event.preventDefault();
          event.stopPropagation();
-@@ -3724,6 +3807,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3724,6 +3811,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      orderedRowKeys,
      routeRowKey,
      shortcutPanelRef,
@@ -399,7 +403,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
      threadByKey,
    ]);
  
-@@ -4010,6 +4094,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4010,6 +4098,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                )}
              </div>
            ) : null}
@@ -451,7 +455,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
            {showThreadList ? (
              <DndContext
                sensors={dndSensors}
-@@ -4205,6 +4334,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4205,6 +4338,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          onFileDropDraft={handleFileDrop}
                        />,
                      ];
@@ -470,7 +474,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                      for (const item of sidebarListItems) {
                        if (item.kind === "group") {
                          const outline = groupOutlines.get(item.key);
-@@ -4298,6 +4439,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4298,6 +4443,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          continue;
                        }
                        if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -489,7 +493,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                          for (const folder of projectFolders) {
                            const folderRow = sidebarFolderRowId(folder.group.projectKey);
                            const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-@@ -4355,6 +4508,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4355,6 +4512,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                        }
                        switch (item.marker) {
                          case "pinned-header":
@@ -497,7 +501,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-header"
-@@ -4366,6 +4520,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4366,6 +4524,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "pinned-divider":
@@ -505,7 +509,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                            items.push(
                              <SidebarDragBoundary
                                key="pinned-divider"
-@@ -4377,6 +4532,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4377,6 +4536,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                            );
                            break;
                          case "active-placeholder":
@@ -513,7 +517,7 @@ index 51e109708f545aa6c362b861cf95a3241b1f0706..d764ae2e155f63fd77c3d37369416635
                            items.push(
                              <SidebarSectionPlaceholder
                                key="active-placeholder"
-@@ -4508,6 +4664,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4508,6 +4668,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          </SidebarGroup>
        </SidebarContent>
        <SidebarChromeFooter isElectron={isElectron} />

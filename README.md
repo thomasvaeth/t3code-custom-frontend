@@ -31,7 +31,7 @@ The script downloads the T3 Code source it needs. To use a local checkout instea
 
 A persistent agent is a pinned T3 Code thread with a name, a standing job, and its own notes. You go back to the same agent instead of explaining the job again in every new thread.
 
-Agents are tiles in the **Agents** grid above the thread list. They stay visible when you filter to another project. Click a tile to open its thread, or click the **Agents** heading to collapse the grid.
+Agents are tiles in the **Agents** grid above the thread list. They stay visible when you filter to another project. Click a tile to open its thread, or click the **Agents** heading to collapse the grid. The open agent and any agent waiting for you stay visible.
 
 <p align="center">
   <picture>
@@ -144,7 +144,7 @@ This forks the side chat and deletes the original, which stops anything it left 
 
 ## Sidebar headings
 
-Click **Threads** to collapse the thread list, including pinned threads. The open thread stays visible. With **Settings → Labs → Boring sidebar (group by project)** on, the heading is **Projects**. It collapses the project folders and leaves pinned threads visible above them.
+Click **Threads** to collapse the thread list, including pinned threads. The open thread and any thread waiting for you stay visible. With **Settings → Labs → Boring sidebar (group by project)** on, the heading is **Projects**. It collapses the project folders and leaves pinned threads visible above them.
 
 Each heading remembers its state on this device.
 
@@ -152,7 +152,7 @@ Each heading remembers its state on this device.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/sidebar-headings-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="./assets/sidebar-headings-light.png" />
-    <img src="./assets/sidebar-headings-light.png" width="760" alt="The sidebar with the Threads heading expanded and collapsed. The open thread stays visible when the heading is collapsed" />
+    <img src="./assets/sidebar-headings-light.png" width="760" alt="The sidebar with the Threads heading expanded and collapsed. The open thread and one with a question stay visible when the heading is collapsed" />
   </picture>
 </p>
 
