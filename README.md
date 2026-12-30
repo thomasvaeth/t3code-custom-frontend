@@ -6,6 +6,7 @@ Extra features for the [T3 Code](https://github.com/pingdotgg/t3code) desktop ap
 - **[Sidebar subagents](#sidebar-subagents):** See how many subagents and side chats a thread has, and list them in its row.
 - **[Move to Threads](#move-to-threads):** Turn a side chat into a thread of its own.
 - **[Sidebar headings](#sidebar-headings):** Collapse the thread list or the project folders.
+- **[Sidebar pages](#sidebar-pages):** Open Workflows and Scheduled tasks from the sidebar, and see when a workflow needs you.
 - **[Right panel maximize](#right-panel-maximize):** Close a maximized right panel and it reopens maximized.
 - **[No project icon](#no-project-icon):** See the icon you chose for No project when you start or move a thread.
 
@@ -156,6 +157,18 @@ Each heading remembers its state on this device.
   </picture>
 </p>
 
+## Sidebar pages
+
+**Workflows** and **Scheduled tasks** are right under Search, so you can open them without the command palette or Settings. The **Workflows** row also counts the questions and paused runs that need you, on all connected machines. It appears once **Settings → Labs → Workflows** is on for at least one machine.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/sidebar-pages-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/sidebar-pages-light.png" />
+    <img src="./assets/sidebar-pages-light.png" width="800" alt="Workflows and Scheduled tasks under Search in the sidebar. The Workflows row says 1 needs you" />
+  </picture>
+</p>
+
 ## Right panel maximize
 
 T3 Code returns a maximized right panel to its regular width when you close it. Here it reopens maximized until you click **Restore panel size**. Each thread remembers its own choice. The Pull Requests page forgets it when you leave the page.
@@ -231,7 +244,7 @@ Build with `./scripts/build-frontend.sh --keep-staging` to keep the staged T3 Co
 (
   cd "$source_dir/apps/web" || exit 1
   ./node_modules/.bin/playwright install chromium
-  ./node_modules/.bin/vp test run src/custom src/components/Sidebar.browser.test.tsx \
+  ./node_modules/.bin/vp test run src/custom src/components/Sidebar \
     src/reactCompilerCoverage.test.ts
 )
 ```

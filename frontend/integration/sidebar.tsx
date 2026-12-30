@@ -14,6 +14,7 @@ export {
   useAgentTilesExpanded,
 } from "../features/persistent-agents";
 
+export { SidebarPages } from "../features/sidebar-pages";
 export {
   showsWhileCollapsed,
   SidebarSectionHeading,
