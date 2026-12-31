@@ -80,7 +80,7 @@ export function SideThreadList({
       // The row around the list starts a drag on press.
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {shown.map(({ threadId, kind, title, status, active, request }, index) => {
+      {shown.map(({ threadId, kind, title, status, active, request, result }, index) => {
         const threadRef = { ...parentRef, threadId };
         const key = scopedThreadKey(threadRef);
         const isSideChat = kind === "side-chat";
@@ -89,9 +89,15 @@ export function SideThreadList({
             ? gt`Needs approval`
             : request === "user_input"
               ? gt`Needs input`
-              : threadRelationshipStatusLabel(status, messages);
+              : result === "limited"
+                ? gt({ context: "thread status: usage limited" })`Limited`
+                : result === "done"
+                  ? gt`Done · Unread`
+                  : threadRelationshipStatusLabel(status, messages);
         const description = isSideChat ? gt`Side chat · ${{ status: statusLabel }}` : statusLabel;
-        const statusIcon = <SideThreadStatusIcon status={status} request={request} />;
+        const statusIcon = (
+          <SideThreadStatusIcon status={status} request={request} result={result} />
+        );
         const current = key === openKey ? "page" : key === panelKey ? "true" : undefined;
         const open = (intent: SideThreadOpenIntent) => {
           const place = openSideThread({
@@ -141,9 +147,7 @@ export function SideThreadList({
               <span className="min-w-0 flex-1 truncate" dir="auto">
                 {title}
               </span>
-              {isSideChat && (active || request !== null || status === "failed")
-                ? statusIcon
-                : null}
+              {isSideChat && (active || request || result) ? statusIcon : null}
             </SharedTooltipTrigger>
           </BranchItem>
         );

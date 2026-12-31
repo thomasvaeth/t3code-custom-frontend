@@ -24,8 +24,10 @@ export function useUnreadReplies(agents: readonly PersistentAgent[]): ReadonlySe
   const unread: Record<string, string> = {};
   for (const { thread } of agents) {
     const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    // The sidebar's threads can also count as unread for a side chat, which isn't the agent's reply.
+    const hasReply = hasUnseenCompletion({ ...thread, sideChatWork: undefined });
     const repliedAt =
-      thread.latestRun?.status === "completed" && hasUnseenCompletion(thread)
+      thread.latestRun?.status === "completed" && hasReply
         ? thread.latestRun.completedAt
         : saved[key];
     if (repliedAt && thread.lastVisitedAt && repliedAt > thread.lastVisitedAt) {

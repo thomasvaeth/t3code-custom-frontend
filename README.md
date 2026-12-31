@@ -125,7 +125,7 @@ Click the count to list them in the row, side chats first, with a line from each
   </picture>
 </p>
 
-If a side chat is still running after you've read its thread's reply, the thread appears under **Working** with a **Side chat** label. T3 Code's own sidebar [doesn't count side chats as work yet](https://github.com/pingdotgg/t3code/issues/28659).
+If a side chat is still running after you've read its thread's reply, the thread appears under **Working** with a **Side chat** label. When the side chat finishes, the label changes to **Side chat done** until you open it. If it hits an error or a usage limit, the label says **failed** or **limited** instead. As for threads in T3 Code, **limited** stays until the side chat runs again, or you snooze, settle, or archive it. The list in the row marks which side chat it is. T3 Code's own sidebar [doesn't count side chats as work yet](https://github.com/pingdotgg/t3code/issues/28659).
 
 Rows with a single line, such as settled threads, don't show the count. For threads in project folders, turn on **Settings → Labs → Two-line folder rows**. To hide the count everywhere, open **Settings → Appearance → Sidebar thread rows**, click **Customize**, and drag **Subagents and side chats** to **Hidden**.
 

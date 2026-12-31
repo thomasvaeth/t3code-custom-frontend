@@ -3,6 +3,7 @@ import {
   PrimaryConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import { resolveProjectFolderDot } from "@t3tools/client-runtime/state/thread-list";
 import { createEnvironmentThreadShellAtoms } from "@t3tools/client-runtime/state/threads";
 import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
@@ -19,6 +20,7 @@ import { showSideChatWork } from "./sideChatWork";
 
 const environmentId = EnvironmentId.make("local");
 const at = (hour: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 1, hour));
+const now = DateTime.formatIso(at(13));
 
 /** A thread that finished at 9 and was opened at 10. */
 function shell(
@@ -50,12 +52,16 @@ const sideChat = (id: string, overrides: Partial<OrchestrationV2ThreadShell>, pa
   });
 
 const running = sideChat("running", { status: "running" });
+const done = sideChat("done", { updatedAt: at(11) });
+const failure = { status: "failed", updatedAt: at(11) } as const;
+const failed = sideChat("failed", failure);
+const limited = sideChat("limited", { ...failure, lastErrorClass: "usage_limit" });
 const request = (kind: "command" | "user_input") => ({
   pendingRuntimeRequest: { id: RuntimeRequestId.make(kind), kind, createdAt: at(9) },
 });
 
-/** The side chat work in the row of "parent", from the list that T3 Code gives its sidebar. */
-function workOfParent(
+/** The thread "parent" as its row gets it, from the list that T3 Code gives its sidebar. */
+function showParent(
   threads: ReadonlyArray<OrchestrationV2ThreadShell>,
   connectionPhase: EnvironmentConnectionPhase = "connected",
 ) {
@@ -84,9 +90,13 @@ function workOfParent(
     hiddenThreadTagsAtom: () => Atom.make(null),
     threadGroupsEnabledAtom: () => Atom.make(false),
   });
-  const parent = showSideChatWork(AtomRegistry.make().get(quietThreadShellsAtom)).find(
+  return showSideChatWork(AtomRegistry.make().get(quietThreadShellsAtom), now).find(
     ({ id }) => id === "parent",
   )!;
+}
+
+function workOfParent(...input: Parameters<typeof showParent>) {
+  const parent = showParent(...input);
   return "sideChatWork" in parent ? parent.sideChatWork : null;
 }
 
@@ -95,10 +105,10 @@ it("counts the side chats at work and tells when all of them only wait", () => {
   const waiting = sideChat("waiting", {
     pendingBackgroundTasks: [{ taskId: "task", kind: "subagent" }],
   });
-  expect(workOfParent([parent, waiting])).toEqual({ count: 1, waiting: true });
+  expect(workOfParent([parent, waiting])).toEqual({ status: "waiting", count: 1 });
   expect(
     workOfParent([parent, waiting, running, sideChat("preparing", { status: "preparing" })]),
-  ).toEqual({ count: 3, waiting: false });
+  ).toEqual({ status: "working", count: 3 });
 
   for (const other of [
     sideChat("finished", {}),
@@ -114,14 +124,55 @@ it("counts the side chats at work and tells when all of them only wait", () => {
   expect(workOfParent([parent, running], "offline")).toBeNull();
 });
 
+it("shows how side chats ended until they are opened or put away, before the work of others", () => {
+  const parent = shell("parent");
+  const doneToo = sideChat("done-too", { updatedAt: at(12) });
+  expect(workOfParent([parent, running, done, doneToo])).toEqual({ status: "done", count: 2 });
+  expect(workOfParent([parent, done, limited])).toEqual({ status: "limited", count: 1 });
+  expect(workOfParent([parent, done, limited, failed])).toEqual({ status: "failed", count: 1 });
+
+  const settled = { settledOverride: "settled", settledAt: at(12) } as const;
+  const snoozed = { snoozedAt: at(12), snoozedUntil: at(14) } as const;
+  for (const [state, overrides] of Object.entries({
+    opened: {},
+    "failure that was opened": { status: "failed" },
+    settled: { ...settled, updatedAt: at(11) },
+    snoozed: { ...snoozed, updatedAt: at(11) },
+    "snoozed while it ran": { ...snoozed, status: "running" },
+    stopped: { status: "interrupted", updatedAt: at(11) },
+    "check that found nothing": { latestRunQuiet: true, updatedAt: at(11) },
+  } satisfies Record<string, Partial<OrchestrationV2ThreadShell>>)) {
+    expect(workOfParent([parent, sideChat("other", overrides)]), state).toBeNull();
+  }
+  // One that was settled while it ran is still running.
+  const settledEarly = sideChat("settled-early", { ...settled, status: "running" });
+  expect(workOfParent([parent, settledEarly])).toEqual({ status: "working", count: 1 });
+  const woken = sideChat("woken", { ...snoozed, snoozedUntil: at(13), updatedAt: at(11) });
+  expect(workOfParent([parent, woken])).toEqual({ status: "done", count: 1 });
+});
+
+it("marks the thread's project in T3 Code while that is collapsed", () => {
+  // The thread's own failure was opened, so T3 Code has nothing to show for it.
+  const parent = shell("parent", { status: "failed" });
+  for (const [ofSideChat, dot] of [
+    [sideChat("opened", {}), null],
+    [running, "working"],
+    [done, "unread"],
+    [failed, "failed"],
+    [limited, "attention"],
+  ] as const) {
+    expect(resolveProjectFolderDot([showParent([parent, ofSideChat])]), ofSideChat.id).toBe(dot);
+  }
+});
+
 it("shows side chat work only for a thread with nothing else to show", () => {
-  const work = { count: 1, waiting: false };
+  const work = { status: "done", count: 1 };
   for (const [state, overrides] of Object.entries({
     read: {},
     "failure that was opened": { status: "failed" },
     "opened after its snooze": { snoozedAt: at(7), snoozedUntil: at(8) },
   } satisfies Record<string, Partial<OrchestrationV2ThreadShell>>)) {
-    expect(workOfParent([shell("parent", overrides), running]), state).toEqual(work);
+    expect(workOfParent([shell("parent", overrides), running, done]), state).toEqual(work);
   }
   for (const [state, overrides] of Object.entries({
     running: { status: "running" },
@@ -133,16 +184,16 @@ it("shows side chat work only for a thread with nothing else to show", () => {
       snoozedUntil: DateTime.makeUnsafe(INDEFINITE_SNOOZE_UNTIL),
     },
   } satisfies Record<string, Partial<OrchestrationV2ThreadShell>>)) {
-    expect(workOfParent([shell("parent", overrides), running]), state).toBeNull();
+    expect(workOfParent([shell("parent", overrides), running, done]), state).toBeNull();
   }
   // T3 Code shows the request of a side chat on its thread.
   const needsApproval = sideChat("needs-approval", { status: "running", ...request("command") });
-  expect(workOfParent([shell("parent"), running, needsApproval])).toBeNull();
+  expect(workOfParent([shell("parent"), running, done, needsApproval])).toBeNull();
 });
 
 it("returns the same thread as before when only other threads changed", () => {
   const present = (thread: OrchestrationV2ThreadShell) => presentThreadShell(environmentId, thread);
   const threads = [present(shell("parent")), present(running)];
-  const [before] = showSideChatWork(threads);
-  expect(showSideChatWork([...threads, present(shell("other"))])[0]).toBe(before);
+  const [before] = showSideChatWork(threads, now);
+  expect(showSideChatWork([...threads, present(shell("other"))], now)[0]).toBe(before);
 });

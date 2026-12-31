@@ -585,6 +585,34 @@ index c0100efffe19f9567722ba8cd815346a2eb71467..999a8aef6232b73c6c903846c3a782b2
      </li>
    );
  });
+diff --git a/packages/client-runtime/src/state/threadStatus.ts b/packages/client-runtime/src/state/threadStatus.ts
+index 7ef97a66592c87e5b05efe639a006203546e0327..1969b9a1efa6d1878198826bd3e9e28741d9f1ff 100644
+--- a/packages/client-runtime/src/state/threadStatus.ts
++++ b/packages/client-runtime/src/state/threadStatus.ts
+@@ -34,11 +34,14 @@ export type ThreadListStatusInput = Pick<
+ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRun"> & {
+   readonly lastVisitedAt?: string | null | undefined;
+   readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunQuiet"> | undefined;
++  /** The custom sidebar sets this on a thread that only its side chats have news for. */
++  readonly sideChatWork?: { readonly status: string } | undefined;
+ };
+ 
+ export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
+ 
+ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolean {
++  if (thread.sideChatWork?.status === "done") return true;
+   const completedAt = thread.latestRun?.completedAt;
+   if (!completedAt) return false;
+   if (thread.latestRun?.status === "interrupted" || thread.latestRun?.status === "cancelled") {
+@@ -111,6 +114,8 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
+ 
+ /** Row status: a failure the user has already opened settles to ready, like Done. */
+ export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
++  const sideChats = thread.sideChatWork?.status;
++  if (sideChats === "failed" || sideChats === "limited") return sideChats;
+   const status = resolveThreadListStatus(thread);
+   // A runtime failure without a failed run has nothing to date it, so it stays.
+   if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
 diff --git a/packages/client-runtime/src/threadRowLayout.ts b/packages/client-runtime/src/threadRowLayout.ts
 index c612462d2fa9e85858dcdf2af9d4cbdebfa9df18..c7bb71f4a6639c9e496c3cfd66ed9de2d92bc2cc 100644
 --- a/packages/client-runtime/src/threadRowLayout.ts

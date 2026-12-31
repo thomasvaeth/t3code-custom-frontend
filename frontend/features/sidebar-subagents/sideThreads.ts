@@ -1,3 +1,4 @@
+import { deadlineStore } from "@t3tools/client-runtime/clock";
 import { arrayElementsEqual, parseThreadKey } from "@t3tools/client-runtime/state/entities";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -19,6 +20,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { environmentShell } from "~/state/shell";
 import { environmentThreadShells, threadFamilies } from "~/state/threads";
+import { sideChatResult } from "./sideChatWork";
 
 /** T3 Code's word for a subagent or a side chat, which it opens next to the thread. */
 export interface SideThread {
@@ -36,6 +38,8 @@ export interface SideThread {
   readonly runningSubagentCount: number;
   /** What it needs from the user before it can go on. */
   readonly request: ReturnType<typeof subagentRequest>;
+  /** How a side chat ended, while its thread's row can show that. */
+  readonly result: ReturnType<typeof sideChatResult>;
 }
 
 /** What a thread's row lists. Each side chat or subagent is above the subagents it started. */
@@ -97,13 +101,15 @@ function sideChat(shell: EnvironmentThreadShell, parentId: ThreadId): SideThread
       : shell.hasPendingUserInput
         ? "user_input"
         : null,
+    result: sideChatResult(shell, new Date().toISOString()),
   };
 }
 
 /**
  * A thread's side chats and its subagents at every depth, finished or not. Those that are running
- * or have a running one below them come first, then the most recent. Null until T3 Code has read
- * the finished subagents, unless anything is running.
+ * or have a running one below them come first, then the side chats with a result that the thread's
+ * row can show, then the most recent. Null until T3 Code has read the finished subagents, unless
+ * anything is running.
  */
 export const sideThreadsAtom = Atom.family((threadKey: string) => {
   const ref = parseThreadKey(threadKey);
@@ -113,6 +119,12 @@ export const sideThreadsAtom = Atom.family((threadKey: string) => {
       const shell = get(environmentThreadShells.quietThreadShellAtom({ ...ref, threadId: id }));
       return shell?.archivedAt === null ? shell : [];
     });
+    for (const { snoozedUntil } of sideChatShells) {
+      if (!snoozedUntil) continue;
+      // The side chat itself doesn't change when its snooze ends.
+      const wake = deadlineStore(Date.parse(snoozedUntil));
+      get.addFinalizer(wake.subscribe(() => get.refreshSelf()));
+    }
     const family = get(familyShellsAtom(threadKey));
     const shells = [ref.threadId, ...sideChatShells.map(({ id }) => id)]
       .flatMap((threadId) =>
@@ -135,16 +147,22 @@ export const sideThreadsAtom = Atom.family((threadKey: string) => {
                 active,
                 runningSubagentCount: childShell.runningSubagentCount ?? 0,
                 request: subagentRequest(childShell),
+                result: null,
               },
       );
     const sideChats = sideChatShells
-      .map((shell) => ({
-        updatedAt: shell.updatedAt,
-        rows: [sideChat(shell, ref.threadId), ...subagentsOf(shell.id, 1)],
-      }))
+      .map((shell) => {
+        const row = sideChat(shell, ref.threadId);
+        return {
+          hasResult: row.result !== null,
+          updatedAt: shell.updatedAt,
+          rows: [row, ...subagentsOf(shell.id, 1)],
+        };
+      })
       .toSorted(
         (left, right) =>
           Number(anyActive(right.rows)) - Number(anyActive(left.rows)) ||
+          Number(right.hasResult) - Number(left.hasResult) ||
           right.updatedAt.localeCompare(left.updatedAt),
       )
       .flatMap(({ rows }) => rows);

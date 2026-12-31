@@ -13,6 +13,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -260,6 +261,12 @@ function setup(
   };
 }
 
+/** A side chat with an answer that came in after the user last looked at it. */
+const UNREAD = {
+  latestRunId: RunId.make("answer"),
+  lastVisitedAt: DateTime.makeUnsafe("2025-12-31T00:00:00.000Z"),
+} as const;
+
 /** T3 Code only lets threads be dragged on a server that it knows can reorder them. */
 function allowDragging(stack: DisposableStack, { environmentId }: EnvironmentThreadShell) {
   stack.use(vi.spyOn(session, "useEnvironmentScope")).mockReturnValue(true);
@@ -375,7 +382,15 @@ it("lists side chats above the subagents and opens them the same way", async () 
   using stack = new DisposableStack();
   const { parent, parentRef, sideChats, sidebar } = setup(stack, 7, {
     startedBy: { 6: "side-chat-0" },
-    sideChats: [{ status: "running" }, {}, { status: "failed" }, {}, {}, {}],
+    sideChats: [
+      { status: "running" },
+      {},
+      { ...UNREAD, status: "failed" },
+      UNREAD,
+      // The user has seen this failure.
+      { ...UNREAD, status: "failed", lastVisitedAt: DateTime.makeUnsafe("2026-01-02T00:00:00Z") },
+      {},
+    ],
   });
   vi.mocked(useThreadRouteRef).mockReturnValue(parentRef);
   stack.defer(() => vi.mocked(useThreadRouteRef).mockReset());
@@ -394,10 +409,10 @@ it("lists side chats above the subagents and opens them the same way", async () 
   const sideChatRows = [
     "Question 0, Side chat · Running",
     "Task 6, Done",
-    "Question 1, Side chat · Done",
     "Question 2, Side chat · Failed",
-    "Question 3, Side chat · Done",
-    "Question 4, Side chat · Done",
+    "Question 3, Side chat · Done · Unread",
+    "Question 1, Side chat · Done",
+    "Question 4, Side chat · Failed",
     "Question 5, Side chat · Done",
   ];
   const subagentRows = [0, 1, 2, 3, 4, 5].map((index) => `Task ${index}, Done`);
@@ -406,13 +421,13 @@ it("lists side chats above the subagents and opens them the same way", async () 
     ...subagentRows.slice(0, 5),
     "Show 3 more",
   ]);
-  // A side chat that has nothing to say only has the icon of one.
-  const icons = (name: string) =>
-    list.getByRole("button", { name }).element().querySelectorAll("svg").length;
-  expect(sideChatRows.slice(0, 5).map(icons)).toEqual([2, 1, 1, 2, 1]);
 
   await list.getByRole("button", { name: "Show 3 more" }).click();
   await expect.poll(names).toEqual([...sideChatRows, ...subagentRows, "Show less"]);
+  // A side chat that has nothing to say only has the icon of one.
+  const icons = (name: string) =>
+    list.getByRole("button", { name }).element().querySelectorAll("svg").length;
+  expect(sideChatRows.map(icons)).toEqual([2, 1, 2, 2, 1, 1, 1]);
 
   const sideChat = list.getByRole("button", { name: /^Question 1/ });
   await sideChat.click();
@@ -432,7 +447,7 @@ it("counts and lists the side chats of a thread without subagents", async () => 
   await expect.element(screen.getByRole("button", { name: /^Question 1/ })).toBeVisible();
 });
 
-it("shows a thread under Working while its side chats work or wait", async () => {
+it("shows a thread under Working while its side chats work or wait, then that they are done", async () => {
   using stack = new DisposableStack();
   localStorage.setItem("t3code:sidebar:working-expanded", "true");
   stack.defer(() => localStorage.removeItem("t3code:sidebar:working-expanded"));
@@ -461,6 +476,35 @@ it("shows a thread under Working while its side chats work or wait", async () =>
   await act(() => listSideChats({}, waiting));
   await expect.element(row).toHaveAccessibleName(/^Thread 0, Side chat,/);
   expect(row.element().querySelector("svg.lucide-circle-dot-dashed")).not.toBeNull();
+
+  await act(() => listSideChats(UNREAD, UNREAD));
+  await expect.element(row).toHaveAccessibleName(/^Thread 0, 2 side chats done,/);
+  // T3 Code keeps a thread under Working for 2 seconds.
+  await expect
+    .poll(() => row.element().closest("li")!.dataset.sidebarSection, { timeout: 5000 })
+    .toBe("active");
+  await act(() => listSideChats({}, UNREAD));
+  await expect.element(row).toHaveAccessibleName(/^Thread 0, Side chat done,/);
+  await act(() => listSideChats({}, {}));
+  await expect.element(row).not.toHaveAccessibleName(/side chat/i);
+});
+
+it("shows the unread answer of a snoozed side chat when the snooze ends", async () => {
+  using stack = new DisposableStack();
+  const snoozedUntil = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+  using now = vi.spyOn(Date, "now").mockReturnValue(snoozedUntil.epochMilliseconds - 1);
+  const { parent, sideChats, listThreads, sidebar } = setup(stack, 0, {
+    sideChats: [
+      { ...UNREAD, snoozedAt: DateTime.makeUnsafe("2026-01-01T12:00:00Z"), snoozedUntil },
+    ],
+  });
+  listThreads([parent, presentThreadShell(parent.environmentId, sideChats[0]!)]);
+  await using screen = await render(sidebar);
+  const row = screen.getByRole("button", { name: /^Thread 0/ });
+  await expect.element(row).not.toHaveAccessibleName(/side chat/i);
+
+  now.mockReturnValue(snoozedUntil.epochMilliseconds);
+  await expect.element(row).toHaveAccessibleName(/^Thread 0, Side chat done,/);
 });
 
 it.each([

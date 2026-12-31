@@ -87,6 +87,12 @@ it("keeps an unread report marked through later checks and side chats, until the
   const nothingNew = { status: "completed", latestRunQuiet: true, updatedAt: at(11) } as const;
   const stopped = { status: "interrupted", updatedAt: at(12) } as const;
   const running = { status: "running", updatedAt: at(13) } as const;
+  const sideChatDone = presentThreadShell(inbox.environmentId, {
+    ...sideChatAtWork.source,
+    ...report,
+    latestRunId: RunId.make("answer"),
+    lastVisitedAt: at(9),
+  });
   const show = (
     latestRun: Partial<OrchestrationV2ThreadShell>,
     lastVisitedAt: DateTime.Utc,
@@ -98,15 +104,18 @@ it("keeps an unread report marked through later checks and side chats, until the
           {
             name: "Inbox",
             workThreads: [],
-            thread: showSideChatWork([
-              presentThreadShell(inbox.environmentId, {
-                ...inbox.source,
-                ...latestRun,
-                latestRunId: RunId.make("run"),
-                lastVisitedAt,
-              }),
-              ...sideChats,
-            ])[0]!,
+            thread: showSideChatWork(
+              [
+                presentThreadShell(inbox.environmentId, {
+                  ...inbox.source,
+                  ...latestRun,
+                  latestRunId: RunId.make("run"),
+                  lastVisitedAt,
+                }),
+                ...sideChats,
+              ],
+              DateTime.formatIso(at(14)),
+            )[0]!,
           },
         ]}
         activeThreadKey={null}
@@ -125,6 +134,7 @@ it("keeps an unread report marked through later checks and side chats, until the
     ["Inbox · Done", stopped, at(9), [sideChatAtWork]],
     ["Inbox · Working", running, at(9), []],
     ["Inbox · Side chat", stopped, at(14), [sideChatAtWork]],
+    ["Inbox · Side chat done", nothingNew, at(10), [sideChatDone]],
     ["Inbox", stopped, at(14), []],
   ] as const) {
     await using screen = await show(latestRun, lastVisitedAt, sideChats);

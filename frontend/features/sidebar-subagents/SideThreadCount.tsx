@@ -68,7 +68,7 @@ export function SideThreadCount({
       {subagentsLabel === null ? null : (
         <>
           {runningSubagents > 0 ? (
-            <SideThreadStatusIcon status="running" request={null} />
+            <SideThreadStatusIcon status="running" request={null} result={null} />
           ) : (
             <BotIcon aria-hidden className="size-3.5 shrink-0" />
           )}

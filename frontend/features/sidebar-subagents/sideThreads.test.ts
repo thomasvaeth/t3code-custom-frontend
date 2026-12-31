@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { environmentShell } from "~/state/shell";
@@ -38,7 +38,14 @@ function shell(
   } & Partial<
     Pick<
       OrchestrationV2ThreadShell,
-      "title" | "status" | "archivedAt" | "runningSubagentCount" | "pendingRuntimeRequest"
+      | "title"
+      | "status"
+      | "archivedAt"
+      | "lastVisitedAt"
+      | "snoozedAt"
+      | "snoozedUntil"
+      | "runningSubagentCount"
+      | "pendingRuntimeRequest"
     >
   > = {},
 ): OrchestrationV2ThreadShell {
@@ -135,8 +142,8 @@ function setup(initial: {
 const summary = (sideThreads: ReturnType<ReturnType<ReturnType<typeof setup>["watch"]>>) =>
   sideThreads &&
   [...sideThreads.sideChats, ...sideThreads.subagents].map(
-    ({ kind, title, status, request, depth }) =>
-      `${"  ".repeat(depth)}${kind === "side-chat" ? "chat " : ""}${title}: ${request ?? status}`,
+    ({ kind, title, status, request, result, depth }) =>
+      `${"  ".repeat(depth)}${kind === "side-chat" ? "chat " : ""}${title}: ${request ?? result ?? status}`,
   );
 
 afterEach(() => vi.restoreAllMocks());
@@ -174,6 +181,7 @@ it("lists side chats first, each with the subagents it started", () => {
     shell("running", { parent: "parent", status: "running" }),
     sideChat("older", { minute: 1, title: "Subagent: is it one?" }),
     sideChat("newer", { minute: 2 }),
+    sideChat("unread", { minute: 1, lastVisitedAt: DateTime.makeUnsafe(0) }),
     sideChat("waits", { minute: 0 }),
     shell("below-waits", { parent: "waits", status: "running" }),
     sideChat("of-other", { parent: "running" }),
@@ -187,6 +195,7 @@ it("lists side chats first, each with the subagents it started", () => {
   expect(summary(watch("parent")())).toEqual([
     "chat waits: completed",
     "  below-waits: running",
+    "chat unread: done",
     "chat newer: completed",
     "chat Subagent: is it one?: completed",
     "  below-older: failed",
@@ -194,7 +203,7 @@ it("lists side chats first, each with the subagents it started", () => {
   ]);
 });
 
-it("follows a side chat while it answers and when it needs the user", () => {
+it("follows a side chat while it answers, when it needs the user, and until its answer is read", () => {
   const parent = shell("parent");
   const sideChat = shell("chat", { parent: "parent", relationship: "side chat" });
   const { list, watch } = setup({ listed: [parent, sideChat], family: [parent, sideChat] });
@@ -218,9 +227,38 @@ it("follows a side chat while it answers and when it needs the user", () => {
     expect(summary(sideThreads())).toEqual([`chat chat: ${request}`]);
   }
 
+  const visited = (minute: number) => ({
+    ...sideChat,
+    lastVisitedAt: DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, minute)),
+  });
+  list([parent, visited(-1)]);
+  expect(summary(sideThreads())).toEqual(["chat chat: done"]);
+  list([parent, visited(1)]);
+  expect(summary(sideThreads())).toEqual(["chat chat: completed"]);
+
   // T3 Code deletes one that was never used when its tab closes.
   list([parent], { chat: 11 });
   expect(summary(sideThreads())).toEqual([]);
+});
+
+it("marks the unread answer of a snoozed side chat when the snooze ends", () => {
+  const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, minute));
+  vi.useFakeTimers({ now: at(3).epochMilliseconds });
+  onTestFinished(() => void vi.useRealTimers());
+  const parent = shell("parent");
+  const sideChat = shell("chat", {
+    parent: "parent",
+    relationship: "side chat",
+    minute: 1,
+    lastVisitedAt: at(0),
+    snoozedAt: at(2),
+    snoozedUntil: at(4),
+  });
+  const { watch } = setup({ listed: [parent, sideChat], family: [parent, sideChat] });
+  const sideThreads = watch("parent");
+  expect(summary(sideThreads())).toEqual(["chat chat: completed"]);
+  vi.advanceTimersByTime(60_000);
+  expect(summary(sideThreads())).toEqual(["chat chat: done"]);
 });
 
 it("counts the running subagents, also when they can't be listed or another one started them", () => {
