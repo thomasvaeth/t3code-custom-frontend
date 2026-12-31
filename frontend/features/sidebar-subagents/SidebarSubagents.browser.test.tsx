@@ -44,7 +44,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import { act, render } from "../../../../test/render";
 import { useOpenLists } from "./openLists";
 
-// These tests render T3 Code's real sidebar with the patch applied. It reads app-wide state that
+// These tests render T3 Code's real sidebar with the patches applied. It reads app-wide state that
 // has no test provider, so they mock modules the way T3 Code's own Sidebar.browser.test.tsx does.
 /* oxlint-disable t3code/no-mock-soup-in-tests -- T3 Code's sidebar has no other way to receive test state */
 vi.mock("~/hooks/useThreadRouteTarget", { spy: true });

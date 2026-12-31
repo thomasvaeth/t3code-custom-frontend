@@ -1,0 +1,42 @@
+diff --git a/apps/web/src/components/chat/SideThreadPane.tsx b/apps/web/src/components/chat/SideThreadPane.tsx
+index 54a8f2a130be1c58e5f2cea2ab3f89207db04c86..7538155002c46adb582e2f3771f475c438d95113 100644
+--- a/apps/web/src/components/chat/SideThreadPane.tsx
++++ b/apps/web/src/components/chat/SideThreadPane.tsx
+@@ -64,6 +64,7 @@ import {
+   toSubagentElapsedInput,
+ } from "./threadSubagentsPanel.logic";
+ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
++import { MoveSideChatButton } from "~/custom/features/move-side-chat";
+ 
+ export function SubagentPaneHeader(props: {
+   readonly title: string;
+@@ -396,6 +397,7 @@ export default function SideThreadPane(props: {
+             }
+             side="bottom"
+           />
++          <MoveSideChatButton sideChatRef={threadRef} panelRef={parentRef} />
+           <Button
+             variant="ghost"
+             size="icon-xs"
+diff --git a/apps/web/src/components/chat/V2LifecycleRow.tsx b/apps/web/src/components/chat/V2LifecycleRow.tsx
+index 0f4e161da442d54e02ed7f56830bedb716638e25..be37b29b62bcabdb30b53ece9ed36bb31af18cec 100644
+--- a/apps/web/src/components/chat/V2LifecycleRow.tsx
++++ b/apps/web/src/components/chat/V2LifecycleRow.tsx
+@@ -76,6 +76,7 @@ import {
+ import { formatShortTimestamp } from "../../timestampFormat";
+ import { getTriggerDisplayModelName } from "./providerIconUtils";
+ import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
++import { ForkDivider } from "~/custom/features/move-side-chat";
+ import { cn } from "~/lib/utils";
+ import { ThreadNameLink } from "./ThreadNameLink";
+ import { TimelineSystemDivider } from "./TimelineSystemDivider";
+@@ -151,7 +152,8 @@ export function V2LifecycleRow(props: {
+   if (item.type === "fork") {
+     const relatedThreadId = item.source.type === "run" ? item.source.threadId : item.targetThreadId;
+     return (
+-      <TimelineSystemDivider
++      <ForkDivider
++        item={item}
+         label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
+         icon={GitForkIcon}
+         actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}

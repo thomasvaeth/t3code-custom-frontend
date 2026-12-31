@@ -5,7 +5,6 @@ import {
 } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -19,6 +18,7 @@ import {
 import Sidebar from "~/components/Sidebar";
 import { SidebarProvider } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
+import { dismissContextMenu } from "~/contextMenuFallback";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
@@ -32,9 +32,9 @@ import { makeThreadFixture } from "~/test-fixtures";
 import { useThreadSelectionStore } from "~/threadSelectionStore";
 import type { Project } from "~/types";
 import { useUiStateStore } from "~/uiStateStore";
-import { act, render, stubGlobal } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
-// These tests render T3 Code's real sidebar with the patch applied. It reads app-wide state that
+// These tests render T3 Code's real sidebar with the patches applied. It reads app-wide state that
 // has no test provider, so they mock the same modules as T3 Code's own Sidebar.browser.test.tsx.
 /* oxlint-disable t3code/no-mock-soup-in-tests -- T3 Code's sidebar has no other way to receive test state */
 vi.mock("~/hooks/useHandleNewThread", { spy: true });
@@ -85,6 +85,10 @@ function threadShell(
     projectId,
     title: `Thread ${index}`,
   });
+}
+
+function menuItem(name: string) {
+  return page.getByRole("menuitem", { name, exact: true });
 }
 
 function collapseSections(stack: DisposableStack, sections: ReadonlyArray<"agents" | "threads">) {
@@ -199,6 +203,8 @@ describe("custom persistent agents", () => {
     const ui = useUiStateStore.getState();
     stack.defer(() => __setClientSettingsForTests(settings));
     stack.defer(() => useUiStateStore.setState(ui, true));
+    // The menu isn't part of the rendered sidebar, so it would stay open for the next test.
+    stack.defer(() => dismissContextMenu());
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
     useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
     const home = project("agent-project");
@@ -521,18 +527,6 @@ describe("custom persistent agents", () => {
           .setSidebarProjectScopeKeys([`${home.environmentId}:${home.workspaceRoot}`]);
       }
       using toast = vi.spyOn(toastManager, "add");
-      const showContextMenu = vi.fn(async (items: readonly ContextMenuItem[]) => {
-        const item = items.find((entry) => entry.label === "Move to agent")?.children?.[0];
-        expect(item?.label).toBe("Review");
-        if (scenario === "stale assignment") {
-          updateWorker({ ...worker, group: { id: "newer", name: "Newer" } });
-        }
-        return item!.id;
-      });
-      using _bridge = stubGlobal("desktopBridge", {
-        getClientPlatform: () => "win32",
-        showContextMenu,
-      });
       await using screen = await render(
         <SidebarProvider>
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
@@ -547,10 +541,16 @@ describe("custom persistent agents", () => {
           .getByRole("region", { name: "Spacing’s work threads" })
           .getByRole("button", { name: "Fix spacing", exact: true })
           .click({ button: "right" });
+        // T3 Code renames a thread in its row, and this thread has none.
+        await expect.element(menuItem("Rename…")).toBeDisabled();
       } else {
         await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
       }
-      await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
+      await menuItem("Move to agent").click();
+      if (scenario === "stale assignment") {
+        updateWorker({ ...worker, group: { id: "newer", name: "Newer" } });
+      }
+      await menuItem("Review").click();
       if (scenario === "stale assignment") {
         await vi.waitFor(() =>
           expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })),
@@ -607,22 +607,13 @@ describe("custom persistent agents", () => {
           AsyncResult.failure(Cause.fail(new Error("Group update rejected"))),
         );
       }
-      const showContextMenu = vi.fn(
-        async (items: readonly ContextMenuItem[]) =>
-          items.find((item) => item.label === "Hand off with a brief")?.id ?? null,
-      );
-      using _bridge = stubGlobal("desktopBridge", {
-        getClientPlatform: () => "win32",
-        getLocalEnvironmentEnabled: () => true,
-        getLocalEnvironmentBootstraps: () => [],
-        showContextMenu,
-      });
       await using screen = await render(
         <SidebarProvider>
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </SidebarProvider>,
       );
       await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
+      await menuItem("Hand off with a brief").click();
       const dialog = page.getByRole("dialog", { name: "Hand off with a brief" });
       const submit = dialog.getByRole("button", { name: "Send brief" });
       const agentPicker = dialog.getByRole("combobox", { name: "Agent" });
@@ -755,11 +746,6 @@ describe("custom persistent agents", () => {
     const workerKey = scopedThreadKey(scopeThreadRef(worker.environmentId, worker.id));
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: agentRef });
     stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
-    const showContextMenu = vi.fn(async (_items: readonly ContextMenuItem[]) => null);
-    using _bridge = stubGlobal("desktopBridge", {
-      getClientPlatform: () => "win32",
-      showContextMenu,
-    });
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
@@ -781,10 +767,7 @@ describe("custom persistent agents", () => {
       }),
     );
     await workerRow.click({ button: "right" });
-    await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
-    expect(showContextMenu.mock.calls[0]![0].find((item) => item.id === "delete")?.label).toBe(
-      "Delete (1)",
-    );
+    await expect.element(menuItem("Delete (1)")).toBeVisible();
   });
 
   it("preserves an agent dragged directly from thread search", async () => {
@@ -847,59 +830,162 @@ describe("custom persistent agents", () => {
     ]);
   });
 
-  it("renames an agent from its tile with the normal thread editor", async () => {
+  it.each([
+    "saved",
+    "saved by clicking away",
+    "rejected",
+    "left empty",
+    "left unchanged",
+    "canceled",
+  ] as const)(
+    "renames an agent in its tile like a thread in its row when the new title is %s",
+    async (scenario) => {
+      using stack = new DisposableStack();
+      const { agent, renameThread } = setup(stack);
+      if (scenario === "rejected") {
+        renameThread.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Offline"))));
+      }
+      using toast = vi.spyOn(toastManager, "add");
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      const agents = screen.getByRole("region", { name: "Agents" });
+      const tile = agents.getByRole("button", { name: "Review", exact: true });
+      await tile.click({ button: "right" });
+      await menuItem("Rename…").click();
+      const title = agents.getByRole("textbox", { name: "Thread title" });
+      await expect.element(title).toHaveFocus();
+      if (scenario === "left empty") await title.fill(" ");
+      else if (scenario !== "left unchanged") await title.fill("Agent: Code Review ");
+      if (scenario === "saved by clicking away") {
+        await screen.getByRole("combobox", { name: "Search threads" }).click();
+      } else {
+        await userEvent.keyboard(scenario === "canceled" ? "{Escape}" : "{Enter}");
+      }
+      await expect.element(tile).toBeVisible();
+
+      if (scenario.startsWith("saved") || scenario === "rejected") {
+        expect(renameThread).toHaveBeenCalledExactlyOnceWith({
+          environmentId: agent.environmentId,
+          input: { threadId: agent.id, title: "Agent: Code Review" },
+        });
+      } else {
+        expect(renameThread).not.toHaveBeenCalled();
+      }
+      const messages = toast.mock.calls.map(([{ type, title, description }]) => [
+        type,
+        title,
+        description,
+      ]);
+      expect(messages).toEqual(
+        scenario === "rejected"
+          ? [["error", "Failed to rename thread", "Offline"]]
+          : scenario === "left empty"
+            ? [["warning", "Thread title cannot be empty", undefined]]
+            : [],
+      );
+    },
+  );
+
+  it.each(["the agent is gone", "the connection lost access"] as const)(
+    "ends a rename for good once %s",
+    async (scenario) => {
+      using stack = new DisposableStack();
+      const { agent, worker, renameThread } = setup(stack);
+      const routeReveal = { observedKey: null, pendingKey: null };
+      const sidebar = () => (
+        <SidebarProvider>
+          <Sidebar routeReveal={routeReveal} />
+        </SidebarProvider>
+      );
+      await using screen = await render(sidebar());
+      const tile = screen.getByRole("button", { name: "Review", exact: true });
+      const title = screen.getByRole("textbox", { name: "Thread title" });
+      await tile.click({ button: "right" });
+      await menuItem("Rename…").click();
+      await title.fill("Agent: Code Review");
+
+      const canRename = (yes: boolean) =>
+        scenario === "the agent is gone"
+          ? vi
+              .mocked(entities.useQuietThreadShells)
+              .mockReturnValue(yes ? [agent, worker] : [worker])
+          : vi.mocked(session.useEnvironmentScope).mockReturnValue(yes);
+      canRename(false);
+      await screen.rerender(sidebar());
+      await expect.element(title).not.toBeInTheDocument();
+      canRename(true);
+      await screen.rerender(sidebar());
+      await expect.element(tile).toBeVisible();
+      expect(renameThread).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["found by search", "on a read-only connection"] as const)(
+    "turns off Rename… for an agent %s",
+    async (scenario) => {
+      using stack = new DisposableStack();
+      setup(stack);
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      if (scenario === "found by search") {
+        await screen.getByRole("combobox", { name: "Search threads" }).fill("Agent: Review");
+        await screen.getByRole("option", { name: /Agent: Review/ }).click({ button: "right" });
+      } else {
+        vi.mocked(session.readEnvironmentScope).mockReturnValue(false);
+        await screen
+          .getByRole("button", { name: "Review", exact: true })
+          .click({ button: "right" });
+      }
+      await expect.element(menuItem("Rename…")).toBeDisabled();
+    },
+  );
+
+  it("says why Rename… does nothing once the connection loses access", async () => {
     using stack = new DisposableStack();
-    const { agent, renameThread } = setup(stack);
-    using _bridge = stubGlobal("desktopBridge", {
-      getClientPlatform: () => "win32",
-      showContextMenu: async (items: readonly ContextMenuItem[]) => {
-        const rename = items.find((item) => item.id === "rename");
-        expect(rename?.disabled).toBe(false);
-        return rename!.id;
-      },
-    });
+    setup(stack);
+    using toast = vi.spyOn(toastManager, "add");
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const agents = screen.getByRole("region", { name: "Agents" });
-    await agents.getByRole("button", { name: "Review", exact: true }).click({ button: "right" });
-    const name = agents.getByRole("textbox", { name: "Thread title" });
-    await name.fill("Agent: Code Review");
-    await userEvent.keyboard("{Enter}");
+    const tile = screen.getByRole("button", { name: "Review", exact: true });
+    await tile.click({ button: "right" });
+    await expect.element(menuItem("Rename…")).toBeEnabled();
+    vi.mocked(session.readEnvironmentScope).mockReturnValue(false);
+    await menuItem("Rename…").click();
     await vi.waitFor(() =>
-      expect(renameThread).toHaveBeenCalledExactlyOnceWith({
-        environmentId: agent.environmentId,
-        input: { threadId: agent.id, title: "Agent: Code Review" },
-      }),
+      expect(toast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "error", title: "Thread action unavailable" }),
+      ),
     );
+    await expect.element(tile).toBeVisible();
   });
 
   it("opens Edit agent from an agent's menu only", async () => {
     using stack = new DisposableStack();
     setup(stack);
-    const showContextMenu = vi.fn(
-      async (items: readonly ContextMenuItem[]) =>
-        items.find((item) => item.label === "Edit agent…")?.id ?? null,
-    );
-    using _bridge = stubGlobal("desktopBridge", {
-      getClientPlatform: () => "win32",
-      showContextMenu,
-    });
     await using screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
-    const dialog = page.getByRole("dialog", { name: "Edit agent" });
+    const rename = menuItem("Rename…");
+    const editAgent = menuItem("Edit agent…");
     await screen.getByRole("button", { name: /Fix spacing/ }).click({ button: "right" });
-    await vi.waitFor(() => expect(showContextMenu).toHaveBeenCalledOnce());
-    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(rename).toBeVisible();
+    await expect.element(editAgent).not.toBeInTheDocument();
     await screen.getByRole("button", { name: "Review", exact: true }).click({ button: "right" });
-    await expect.element(dialog).toBeVisible();
-    const labels = showContextMenu.mock.lastCall![0].map((item) => item.label);
-    expect(labels.indexOf("Edit agent…")).toBe(labels.indexOf("Rename…") + 1);
+    await expect.element(editAgent).toBeVisible();
+    expect(rename.element().nextElementSibling).toBe(editAgent.element());
+    await editAgent.click();
+    await expect.element(page.getByRole("dialog", { name: "Edit agent" })).toBeVisible();
   });
 
   it("starts a work thread draft in the agent's existing worktree", async () => {

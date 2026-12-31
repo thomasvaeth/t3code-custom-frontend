@@ -1,0 +1,68 @@
+diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
+index 176267c239a9329c67f58084a113a23511113a96..90e9e7979d5dddf845a7ff253304bbf11d738e97 100644
+--- a/apps/web/src/components/CommandPalette.tsx
++++ b/apps/web/src/components/CommandPalette.tsx
+@@ -74,7 +74,6 @@ import {
+   FolderGit2Icon,
+   FolderIcon,
+   FolderPlusIcon,
+-  MessageSquareDashedIcon,
+   LinkIcon,
+   MessageSquareIcon,
+   PaletteIcon,
+@@ -141,6 +140,7 @@ import { useAtomCommand } from "../state/use-atom-command";
+ import { useOrchestrationCommand } from "../state/use-orchestration-command";
+ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+ import { useScratchProject } from "../hooks/useScratchProject";
++import { NoProjectIcon } from "~/custom/features/no-project-icon";
+ import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
+ import { useStartTriage } from "../hooks/useStartTriage";
+ import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
+@@ -1171,7 +1171,9 @@ function OpenCommandPaletteDialog(props: {
+           value: NEW_THREAD_NO_PROJECT_VALUE,
+           searchTerms: ["no project", "without project", "none"],
+           title: gt`No project`,
+-          icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
++          icon: (
++            <NoProjectIcon environmentId={scratchTargetEnvironmentId} className={ITEM_ICON_CLASS} />
++          ),
+           shortcutCommand: "chat.newWithoutProject" as const,
+           run: () => startScratchThread(scratchTargetEnvironmentId),
+         },
+@@ -1663,7 +1665,9 @@ function OpenCommandPaletteDialog(props: {
+       value: "action:new-thread-without-project",
+       searchTerms: ["new thread", "no project", "without project", "none", "chat"],
+       title: gt`New thread without a project`,
+-      icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
++      icon: (
++        <NoProjectIcon environmentId={scratchTargetEnvironmentId} className={ITEM_ICON_CLASS} />
++      ),
+       shortcutCommand: "chat.newWithoutProject",
+       run: () => startScratchThread(scratchTargetEnvironmentId),
+     });
+diff --git a/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx b/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx
+index b7453294d3ba9fbd32233653163086c9f4e361ba..2e9487637f61e0c7365b720fceab801d61aca185 100644
+--- a/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx
++++ b/apps/web/src/components/chat/ThreadWorkspaceDialog.tsx
+@@ -6,8 +6,9 @@ import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+ import { foldSearchText } from "@t3tools/shared/path";
+ import { useMessages, T, useGT } from "gt-react";
+-import { FolderXIcon, MessageSquareDashedIcon, SearchIcon } from "lucide-react";
++import { FolderXIcon, SearchIcon } from "lucide-react";
+ import { useRef, useState } from "react";
++import { NoProjectIcon } from "~/custom/features/no-project-icon";
+ import { textDirection } from "~/textDirection";
+ 
+ import { useProject, useProjects } from "../../state/entities";
+@@ -268,8 +269,8 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
+                   <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3">
+                     <Radio value="scratch" />
+                     <span className="flex items-center gap-1.5 text-sm font-medium">
+-                      <MessageSquareDashedIcon
+-                        aria-hidden="true"
++                      <NoProjectIcon
++                        environmentId={thread.environmentId}
+                         className="size-4 shrink-0 text-icon-muted"
+                       />
+                       <T>No project</T>

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-# Change these together. The version also picks the patch in patches/. See "Update to a new T3 Code
+# Change these together. The version also picks the folder in patches/. See "Update to a new T3 Code
 # release" in the README.
 t3code_version="0.1.18"
 t3code_commit="54edf6af83e72fefa86c2977afdd762b9075101c"
@@ -51,7 +51,7 @@ fi
 (
   cd "$source_dir"
   export GIT_CEILING_DIRECTORIES="$build_dir"
-  git apply "$root_dir/patches/t3code-v$t3code_version.patch"
+  git apply "$root_dir/patches/t3code-v$t3code_version/"*.patch
   cp -R "$root_dir/frontend" apps/web/src/custom
   "$vite_plus" install --frozen-lockfile --filter '@t3tools/web...'
 )

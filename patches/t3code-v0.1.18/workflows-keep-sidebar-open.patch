@@ -1,0 +1,81 @@
+diff --git a/apps/web/src/components/workflows/WorkflowInbox.tsx b/apps/web/src/components/workflows/WorkflowInbox.tsx
+index cc08f514f637dd0d50da5c00f5a5d9b2930b87c4..5c931d57b6376a017c8eca5ed6c9826766343919 100644
+--- a/apps/web/src/components/workflows/WorkflowInbox.tsx
++++ b/apps/web/src/components/workflows/WorkflowInbox.tsx
+@@ -38,7 +38,7 @@ import {
+ import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+ 
+ import { isCommandPaletteOpen } from "../../commandPaletteBus";
+-import { useMediaQuery } from "../../hooks/useMediaQuery";
++import { useWidePage } from "~/custom/features/sidebar-pages";
+ import { useNowMinute } from "../../hooks/useNowMinute";
+ import { useStableCallback } from "../../hooks/useStableCallback";
+ import { resolveShortcutCommand } from "../../keybindings";
+@@ -242,7 +242,7 @@ export function WorkflowInbox({
+   readonly onOpenDefinitions: () => void;
+ }) {
+   const gt = useGT();
+-  const wide = useMediaQuery("md");
++  const { wide, widthProbeRef } = useWidePage();
+   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+   const canAnswer = useAtomValue(
+     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
+@@ -1127,13 +1127,17 @@ export function WorkflowInbox({
+ 
+   return (
+     <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
++      <div ref={widthProbeRef} />
+       {problemAlert}
+       <div className="flex min-h-0 min-w-0 flex-1">
+         <section
+           aria-label={allRuns ? gt`Workflow runs` : gt`Questions waiting on you`}
+           // An attribute, not a class: focus returns to the list once it is no longer hidden.
+           hidden={listHidden}
+-          className="flex min-h-0 w-full flex-col border-r md:w-[42%] md:max-w-[620px] md:min-w-[340px]"
++          className={cn(
++            "flex min-h-0 w-full flex-col border-r",
++            wide && "w-[42%] max-w-[620px] min-w-[340px]",
++          )}
+         >
+           <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
+             <div className="relative min-w-36 flex-1">
+diff --git a/apps/web/src/components/workflows/WorkflowsPage.tsx b/apps/web/src/components/workflows/WorkflowsPage.tsx
+index 853980a6811079d9be9d977882d9131c2ae03fc0..610e021021c6caf0dc40e719f7b1a47339f0fa74 100644
+--- a/apps/web/src/components/workflows/WorkflowsPage.tsx
++++ b/apps/web/src/components/workflows/WorkflowsPage.tsx
+@@ -5,7 +5,7 @@ import type { WorkflowRunSubject } from "@t3tools/contracts/workflow";
+ import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+ import { T, useGT, useMessages } from "gt-react";
+ import { FileCode2Icon } from "lucide-react";
+-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
++import { lazy, Suspense, useRef, useState, type MouseEvent } from "react";
+ 
+ import { isElectron } from "~/env";
+ import { type FileContextMenuAction, useFileContextMenu } from "../../fileContextMenu";
+@@ -24,7 +24,7 @@ import {
+ import { useWorkflowEnvironmentIds, useWorkflowsStarting } from "./useWorkflowEnvironmentIds";
+ import { Button } from "../ui/button";
+ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+-import { SidebarInset, useSidebar } from "../ui/sidebar";
++import { SidebarInset } from "../ui/sidebar";
+ import { stackedThreadToast, toastManager } from "../ui/toast";
+ import { Toggle, ToggleGroup } from "../ui/toggle-group";
+ import {
+@@ -136,17 +136,6 @@ export function WorkflowsPage() {
+       router.history.back();
+     } else select({ ...env, ...scopeView, ...run });
+   };
+-  const sidebar = useSidebar();
+-  // Workflows wants the width the threads sidebar takes, in either view; leaving gives it back.
+-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
+-  useEffect(() => {
+-    const wasOpen = sidebar.open && !sidebar.isMobile;
+-    if (wasOpen) sidebar.setOpen(false);
+-    return () => {
+-      if (wasOpen) sidebar.setOpen(true);
+-    };
+-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per visit to Workflows
+-  }, []);
+   // An open file stays open while its environment is away, so a draft in it is not lost.
+   const fileEnvironmentId =
+     environmentId ?? (search.file === undefined || turnedOff ? null : asked);

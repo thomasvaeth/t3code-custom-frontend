@@ -19,6 +19,7 @@ import { sideChatStatus } from "../../sidebar-subagents";
 import { PersistentAgentTileAvatar } from "../avatars/PersistentAgentAvatar";
 import type { PersistentAgent, WorkThreadsAvailability } from "../sidebarThreads";
 import { WorkThreadsPanel } from "../work-threads/WorkThreadsPanel";
+import { AgentRenameInput } from "./AgentRenameInput";
 import { useUnreadReplies } from "./useUnreadReplies";
 
 export function PersistentAgentTiles({
@@ -31,7 +32,7 @@ export function PersistentAgentTiles({
   onNewWorkThread,
   onOpen,
   onContextMenu,
-  renderRename,
+  renaming,
 }: {
   readonly agents: readonly PersistentAgent[];
   readonly activeThreadKey: string | null;
@@ -45,9 +46,9 @@ export function PersistentAgentTiles({
     threadRef: ScopedThreadRef,
     position: { x: number; y: number },
     source: ContextMenuSource,
-    agentTile?: boolean,
   ) => void;
-  readonly renderRename?: (threadRef: ScopedThreadRef) => ReactNode;
+  /** The agent whose tile shows a rename input. */
+  readonly renaming?: { readonly key: string; readonly close: () => void } | null;
 }) {
   const gt = useGT();
   const unreadReplies = useUnreadReplies(agents);
@@ -72,11 +73,11 @@ export function PersistentAgentTiles({
             {createButton}
           </div>
         )}
-        <h2 className="col-span-full row-start-1 grid min-w-0 grid-cols-subgrid">
+        {/* T3 Code's heading takes no classes, so its button gets the header's columns here. */}
+        <h2 className="col-span-full row-start-1 grid min-w-0 grid-cols-subgrid [&>button]:col-span-full [&>button]:grid [&>button]:grid-cols-subgrid">
           {hasAgents ? (
             <CollapsibleSectionHeader
               aria-label={gt`Agents (${agents.length})`}
-              className="col-span-full grid grid-cols-subgrid"
               expanded={expanded}
               onClick={onToggle}
               accessory={<span className="font-normal tabular-nums">{agents.length}</span>}
@@ -96,11 +97,10 @@ export function PersistentAgentTiles({
             const { name, thread } = agent;
             const ref = scopeThreadRef(thread.environmentId, thread.id);
             const key = scopedThreadKey(ref);
-            const rename = renderRename?.(ref);
-            if (rename)
+            if (renaming?.key === key)
               return (
                 <li key={key} className="col-span-full flex min-w-0 items-center">
-                  {rename}
+                  <AgentRenameInput thread={thread} close={renaming.close} />
                 </li>
               );
             const selected = key === activeThreadKey;
@@ -146,7 +146,6 @@ export function PersistentAgentTiles({
                         ref,
                         { x: event.clientX, y: event.clientY },
                         contextMenuSourceOf(event),
-                        true,
                       );
                     }}
                     onKeyDown={openContextMenuFromKeyboard}

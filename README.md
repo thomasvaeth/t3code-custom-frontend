@@ -197,14 +197,14 @@ To choose an icon, open **Settings → Projects** and select **No project**, whi
 
 ## Development
 
-Each feature has its own folder, and a small patch connects them to T3 Code's UI. The build applies the patch to T3 Code's source and copies `frontend/` to `apps/web/src/custom/` there.
+Each feature has its own folder, and small patches connect the features to T3 Code's UI. The build applies the patches to T3 Code's source and copies `frontend/` to `apps/web/src/custom/` there.
 
 ```text
 frontend/
   features/      One folder for each feature
   integration/   Combines the features used by T3 Code's sidebar, and tests them there
-patches/         Changes to T3 Code's source for the pinned version
-scripts/         Build script
+patches/         Changes to T3 Code's source for the pinned version, split by feature
+scripts/         Build script, and a script that tries the patches on another T3 Code version
 assets/          Pictures in this README, in dark and light
 dist/            The build that T3 Code loads, ignored by Git
 ```
@@ -212,26 +212,28 @@ dist/            The build that T3 Code loads, ignored by Git
 ### Add a feature
 
 1. Put its code, assets, and tests in a folder under `frontend/features/`. Give each part of a larger feature its own folder, as `persistent-agents/` does. Export what T3 Code needs from the feature's `index.ts`.
-2. Import it into T3 Code through the [patch](#change-the-patch), and keep its behavior in its own folder. If one part of T3 Code combines several features, compose them in `frontend/integration/`, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
+2. Import it into T3 Code through a [patch](#change-a-patch), and keep its behavior in its own folder. If one part of T3 Code combines several features, compose them in `frontend/integration/`, as [sidebar.tsx](frontend/integration/sidebar.tsx) does.
 3. [Run the checks](#run-the-checks), then try the feature in T3 Code.
 4. Add it to the list at the top of this README and give it a short section.
 
-### Change the patch
+### Change a patch
 
-Edit the patch through a T3 Code checkout instead of by hand. These commands add a separate worktree at the pinned version, so your own checkout stays as it is.
+Each T3 Code file belongs to one patch only, so you can leave out a patch and still build the rest. The sidebar features change the same files, so they share `sidebar.patch`.
+
+Edit a patch through a T3 Code checkout instead of by hand. These commands add a separate worktree at the pinned version, so your own checkout stays as it is. Apply one patch at a time, because the patch you save contains every change in the worktree.
 
 ```sh
-custom=/path/to/t3code-custom-frontend
+patch=/path/to/t3code-custom-frontend/patches/t3code-v0.1.18/sidebar.patch
 cd /path/to/t3code
 git worktree add --detach ../t3code-patch v0.1.18
 cd ../t3code-patch
-git apply "$custom/patches/t3code-v0.1.18.patch"
+git apply "$patch"
 ```
 
 Edit the T3 Code files in `t3code-patch`, then save the result. If you add a new file there, run `git add -N <file>` first, or the patch leaves it out.
 
 ```sh
-git diff HEAD --full-index > "$custom/patches/t3code-v0.1.18.patch"
+git diff HEAD --full-index > "$patch"
 ```
 
 Keep `--full-index`. It records the exact file versions that Git needs to merge the patch into a later release. Run `git worktree remove --force ../t3code-patch` when you finish.
@@ -266,10 +268,11 @@ In 0.1.18, the type check reports errors in two of T3 Code's own files, `package
 
 ### Update to a new T3 Code release
 
-1. Run `git fetch --tags` in your T3 Code checkout. Then run the first four commands in [Change the patch](#change-the-patch) with the new release tag.
-2. In that worktree, run `git apply --3way "$custom/patches/t3code-v0.1.18.patch"`. Resolve any conflicts and run `git add -u`.
-3. If Git reports that a file doesn't exist, T3 Code moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
-4. Save the patch under the new version's name with the `git diff` command from [Change the patch](#change-the-patch), and delete the old patch.
-5. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
-6. Update the version numbers in this README. T3 Code's `package.json` lists pnpm, its `pnpm-workspace.yaml` lists Vite+, and Vite+'s own `package.json` lists the Node versions it accepts.
-7. [Run the checks](#run-the-checks), then try the features in T3 Code. A release can add lint rules that report code you haven't changed.
+1. Run `./scripts/try-patches.sh v<version>`. It shows which patches fit the release and where the others have conflicts, without changing anything.
+2. In your T3 Code checkout, run `git fetch --no-tags https://github.com/pingdotgg/t3code.git tag v<version>`. Then add a worktree for that tag as in [Change a patch](#change-a-patch), and create the folder `patches/t3code-v<version>/`.
+3. Move the patches to the new folder one at a time. In the worktree, run `git apply --3way` with the old patch, resolve any conflicts, and run `git add -u`. Save the patch in the new folder with the `git diff` command from [Change a patch](#change-a-patch), delete the old one, and run `git reset --hard` before the next.
+4. If Git reports that a file doesn't exist, T3 Code moved or removed it and nothing was applied. Run the command again with `--exclude=<path>` for that file, then make its change by hand.
+5. To leave a feature out of this release, keep its patch in the old folder. The build skips it, and `try-patches.sh` still tries it. The feature's own tests fail until its patch is back.
+6. In [the build script](scripts/build-frontend.sh), set `t3code_version` to the new version and `t3code_commit` to the output of `git rev-parse 'v<version>^{commit}'`.
+7. Update the version numbers in this README. T3 Code's `package.json` lists pnpm, its `pnpm-workspace.yaml` lists Vite+, and Vite+'s own `package.json` lists the Node versions it accepts.
+8. [Run the checks](#run-the-checks), then try the features in T3 Code. A patch without conflicts can still break a feature, and a release can add lint rules that report code you haven't changed.

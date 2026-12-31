@@ -1,0 +1,117 @@
+diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
+index c2dc3f3c383f5b756708fc1df458dbbf924a33a1..8b61911cc5844103ed6018d8d54c2083d4a51dae 100644
+--- a/apps/web/src/components/ChatView.tsx
++++ b/apps/web/src/components/ChatView.tsx
+@@ -233,6 +233,7 @@ import { copyActiveReference } from "../lib/copyThreadReference";
+ import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
+ import { useMediaQuery } from "../hooks/useMediaQuery";
+ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
++import { isRightPanelMaximized } from "~/custom/features/right-panel-maximize";
+ import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
+ import { PopoverCreateHandle } from "./ui/popover";
+ import {
+@@ -1325,7 +1326,8 @@ export default function ChatView(props: ChatViewProps) {
+   const rightPanelState = poppedOut
+     ? withoutConversationSurfaces(storedRightPanelState)
+     : storedRightPanelState;
+-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
++  const panelIsMaximized = isRightPanelMaximized(rightPanelState.isOpen, rightPanelState.maximized);
++  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && !panelIsMaximized;
+   const activeRightPanelSurface = rightPanelState.isOpen
+     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
+       null)
+@@ -1373,8 +1375,7 @@ export default function ChatView(props: ChatViewProps) {
+   );
+   const canMaximizeRightPanel = rightPanelOpen;
+   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
+-  const rightPanelMaximized =
+-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
++  const rightPanelMaximized = !embedded && panelIsMaximized;
+   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
+   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
+   const [chatCanvasStore] = useState(createChatCanvasStore);
+diff --git a/apps/web/src/components/pullRequest/PullRequestsPage.tsx b/apps/web/src/components/pullRequest/PullRequestsPage.tsx
+index fb75321dc932662fdf63a0824b2137dd73ffe2f0..e144f2415e7b8084a54cb1969e99e70bdaadcd22 100644
+--- a/apps/web/src/components/pullRequest/PullRequestsPage.tsx
++++ b/apps/web/src/components/pullRequest/PullRequestsPage.tsx
+@@ -105,6 +105,7 @@ import { PullRequestListGhost } from "./PullRequestGhosts";
+ import { type PullRequestRowTarget } from "./PullRequestRow";
+ import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
+ import { RightPanelTabs, type RightPanelTabsHandle } from "../RightPanelTabs";
++import { useRightPanelMaximizeState } from "~/custom/features/right-panel-maximize";
+ import { isCommandPaletteOpen } from "~/commandPaletteBus";
+ import { isElectron } from "~/env";
+ import { resolveShortcutCommand, shortcutLabelForCommand } from "~/keybindings";
+@@ -1179,9 +1180,7 @@ export function PullRequestsPage() {
+   );
+   const rightPanelAvailable = selectedPullRequestSurface !== null;
+   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
+-  const [maximized, setMaximized] = useState(false);
+-  const rightPanelMaximized = rightPanelState.isOpen && maximized;
+-  if (!rightPanelState.isOpen && maximized) setMaximized(false);
++  const { rightPanelMaximized, setMaximized } = useRightPanelMaximizeState(rightPanelState.isOpen);
+   const toggleRightPanelMaximized = () => {
+     if (rightPanelState.isOpen) {
+       setMaximized((value) => !value);
+diff --git a/apps/web/src/lib/closeRightPanel.ts b/apps/web/src/lib/closeRightPanel.ts
+index cf6335c8ba2656967912757b54231f980ced03ee..45ba65e40f24225d8089b6d53c9531331554bc2a 100644
+--- a/apps/web/src/lib/closeRightPanel.ts
++++ b/apps/web/src/lib/closeRightPanel.ts
+@@ -27,7 +27,5 @@ export function closeRightPanel(
+     });
+   }
+   closeThreadDevTools(threadRef);
+-  const panels = useRightPanelStore.getState();
+-  panels.setMaximized(threadRef, false);
+-  panels.close(threadRef);
++  useRightPanelStore.getState().close(threadRef);
+ }
+diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
+index 81e5477c9f9692a5bd999b087827c9ce7174a9f0..b1bb72b57483d03ab09b63a5556dedf185119c88 100644
+--- a/apps/web/src/rightPanelStore.ts
++++ b/apps/web/src/rightPanelStore.ts
+@@ -8,6 +8,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+ import { create } from "zustand";
+ import { persist } from "zustand/middleware";
+ 
++import { withRightPanelVisibility } from "./custom/features/right-panel-maximize";
+ import { useClosedViewStore } from "./closedViewStore";
+ import { createTabMergedStorage } from "./lib/storage";
+ import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
+@@ -539,6 +540,7 @@ const updateThreadStateMap = (
+     next.activeSurfaceId === null &&
+     next.surfaces.length === 0 &&
+     !next.dismissedDeviceSurfaceIds?.length &&
++    next.maximized === undefined &&
+     next.proactiveDiffTurnId === undefined &&
+     next.proactiveSubagentsKey === undefined &&
+     next.proactivePullRequestsKey === undefined
+@@ -1739,13 +1741,13 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+       show: (ref) =>
+         set((state) =>
+           userAction(state, scopedThreadKey(ref), (current) =>
+-            current.isOpen ? current : { ...current, isOpen: true },
++            withRightPanelVisibility(current, true),
+           ),
+         ),
+       close: (ref) =>
+         set((state) =>
+           userAction(state, scopedThreadKey(ref), (current) =>
+-            current.isOpen ? { ...current, isOpen: false } : current,
++            withRightPanelVisibility(current, false),
+           ),
+         ),
+       setMaximized: (ref, maximized) =>
+@@ -1765,10 +1767,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+               current.activeSurfaceId !== null &&
+               current.surfaces.every(isConversationSurface)
+             ) {
+-              const { maximized: _maximized, ...rest } = current;
+-              return { ...rest, isOpen: true, activeSurfaceId: null };
++              return withRightPanelVisibility(current, true, null);
+             }
+-            return { ...current, isOpen: !current.isOpen };
++            return withRightPanelVisibility(current, !current.isOpen);
+           }),
+         ),
+       setThreadPanelOpen: (ref, presentation, open) =>
