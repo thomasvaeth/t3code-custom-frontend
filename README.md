@@ -3,6 +3,7 @@
 Extra features for the [T3 Code](https://github.com/pingdotgg/t3code) desktop app, built into one custom frontend.
 
 - **[Persistent Agents](#persistent-agents):** Keep agents that remember their job in a sidebar grid, and let them work on a schedule.
+- **[Skills](#skills):** Choose which skills your agents load, for all projects or just one.
 - **[Sidebar subagents](#sidebar-subagents):** See how many subagents and side chats a thread has, and list them in its row.
 - **[Move to Threads](#move-to-threads):** Turn a side chat into a thread of its own.
 - **[Sidebar headings](#sidebar-headings):** Collapse the thread list or the project folders.
@@ -110,6 +111,29 @@ An agent can have its own group of threads. Turn on **Settings → Labs → Thre
 - **Start one:** Ask the agent to **launch a new thread** for a task, or click **+** in the panel to open a draft in the agent's workspace.
 - **Move one:** Right-click a thread and choose **Move to agent**. It keeps its conversation, project, and worktree. **Remove from group** takes it away again.
 - **Hand one off:** Choose **Hand off with a brief** from the same menu to also send the agent a link to the thread and what you want done.
+
+## Skills
+
+**Settings → Skills** lists the skills your agents load, grouped by where they come from: the repo, your teams, your own folders, or the agents themselves. Turn each one on or off for all projects, or pick a project at the top. The switches work for Claude, Codex, GitHub Copilot, and OpenCode. Skills that are off don't show up in the `$` menu either.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/skills-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/skills-light.png" />
+    <img src="./assets/skills-light.png" width="800" alt="The Skills page for one project, with skills in this repo, team skills from two folders, and personal skills. Two of them are marked New and are off" />
+  </picture>
+</p>
+
+An open chat takes a change with your next message, once nothing runs in it anymore.
+
+After your first visit, every skill that's added to a repo or to your own folders starts off. T3 Code has to find it first, so the next session may still load it.
+
+For a team that keeps its skills in a repo of their own, clone the repo, click **Add folder**, and choose its folder. The skills you turn on are linked into your own skills folders, such as `~/.claude/skills`:
+
+- Agents read them straight from the clone, so they follow the branch that's checked out there. **Pull all** updates every team's clone.
+- Other agents, and those that you start outside T3 Code, such as in a terminal, load every team skill that's on in at least one project.
+
+The switches change `disabledSkills` in T3 Code's settings, which its bundled frontend has no page for. Before you go back to it, turn on the skills you still want, or they stay off.
 
 ## Sidebar subagents
 

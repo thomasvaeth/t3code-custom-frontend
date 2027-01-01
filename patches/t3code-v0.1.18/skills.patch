@@ -1,0 +1,203 @@
+diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
+index 4f2ecd00844ed8fcde211063d9cc85586c1d89fe..b215a159c35323ec6bb55ddcc94dd872a46b5806 100644
+--- a/apps/web/src/components/chat/ChatComposer.tsx
++++ b/apps/web/src/components/chat/ChatComposer.tsx
+@@ -390,6 +390,7 @@ import {
+ } from "./ComposerCommandMenuLayer";
+ import { useRestingComposerControlsLayout } from "./useRestingComposerControlsLayout";
+ import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
++import { ManageSkillsFooter, useAgentRestart, useComposerSkills } from "~/custom/features/skills";
+ import {
+   RuntimeModeLimitsTargetContext,
+   runtimeModeLimitsTarget,
+@@ -1387,12 +1388,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+         (multipleModelSelections === null ? providerSendBlockReason : null)));
+   const isSendDisabled = sendDisabledReason !== null;
+   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
+-  const selectedProviderSkills = selectedProviderStatus
+-    ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd)
+-    : NO_PROVIDER_SKILLS;
+-  const selectedProviderSlashCommands = selectedProviderStatus
+-    ? resolveProviderSlashCommandsForCwd(selectedProviderStatus, gitCwd)
+-    : NO_PROVIDER_SLASH_COMMANDS;
++  const {
++    skills: selectedProviderSkills,
++    slashCommands: selectedProviderSlashCommands,
++    newCount: newSkillCount,
++  } = useComposerSkills({
++    environmentId,
++    projectId: activeProjectId,
++    cwd: gitCwd,
++    agent: selectedProviderStatus,
++    skills: selectedProviderStatus
++      ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd)
++      : NO_PROVIDER_SKILLS,
++    slashCommands: selectedProviderStatus
++      ? resolveProviderSlashCommandsForCwd(selectedProviderStatus, gitCwd)
++      : NO_PROVIDER_SLASH_COMMANDS,
++  });
++  const restartAgentIfNeeded = useAgentRestart({
++    environmentId,
++    threadId: activeThreadId,
++    agent: selectedProviderStatus,
++  });
+   const { refresh: refreshWorkspaceSnapshotOnTyping, scanning: workspaceSkillsScanning } =
+     useProviderWorkspaceSnapshotRefresh({
+       environmentId,
+@@ -3171,6 +3187,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+       event,
+       onSend: (sendEvent) => {
+         providerInputRejectedRef.current = false;
++        restartAgentIfNeeded();
+         onSend(
+           sendEvent,
+           dispatchMode ??
+@@ -5342,6 +5359,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+                   onHighlightedItemChange={onComposerMenuItemHighlightedStable}
+                   onSelect={onSelectComposerItemStable}
+                   onDismiss={onDismissComposerMenuStable}
++                  footer={
++                    composerTriggerKind === "skill" ? (
++                      <ManageSkillsFooter
++                        environmentId={environmentId}
++                        projectId={activeProjectId}
++                        newCount={newSkillCount}
++                      />
++                    ) : null
++                  }
+                 />
+               </DeferredComposerCommandMenuLayer>
+ 
+diff --git a/apps/web/src/components/chat/ComposerCommandMenu.tsx b/apps/web/src/components/chat/ComposerCommandMenu.tsx
+index 5d4b2f9171dee07d6fbd7a9bc16ce1521298d86b..997502de6ee0dd9a502de1a108cfc6ac0d2473ed 100644
+--- a/apps/web/src/components/chat/ComposerCommandMenu.tsx
++++ b/apps/web/src/components/chat/ComposerCommandMenu.tsx
+@@ -27,6 +27,7 @@ import {
+   useLayoutEffect,
+   useRef,
+   useState,
++  type ReactNode,
+   type RefObject,
+ } from "react";
+ 
+@@ -131,6 +132,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
+   onHighlightedItemChange: (itemId: string | null) => void;
+   onSelect: (item: ComposerCommandItem) => void;
+   onDismiss: () => void;
++  footer?: ReactNode;
+ }) {
+   const gt = useGT();
+   const m = useMessages();
+@@ -295,6 +297,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
+             </p>
+           </div>
+         )}
++        {props.footer}
+       </ComposerBanner.Surface>
+     </Command>
+   );
+diff --git a/apps/web/src/components/settings/SettingsSidebarNav.tsx b/apps/web/src/components/settings/SettingsSidebarNav.tsx
+index d43416c392b7d9aa7b1eae67ed9258cb3cc8f020..78219f46f50f960ad69ead70a0c3518f916580fb 100644
+--- a/apps/web/src/components/settings/SettingsSidebarNav.tsx
++++ b/apps/web/src/components/settings/SettingsSidebarNav.tsx
+@@ -13,6 +13,7 @@ import {
+   ArchiveIcon,
+   FlaskConicalIcon,
+   BotIcon,
++  BoxIcon,
+   PlugIcon,
+   createLucideIcon,
+   CalendarClockIcon,
+@@ -111,6 +112,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
+   "/settings/snap-shot": SnapShotIcon,
+   "/settings/providers": BotIcon,
+   "/settings/tools": PlugIcon,
++  "/settings/skills": BoxIcon,
+   "/settings/threads": MessagesSquareIcon,
+   "/settings/browser": GlobeIcon,
+   "/settings/devices": SmartphoneIcon,
+diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
+index a00f440cc9a659b4c2a72018a9041e0d98541dce..cadc456d2ca493b38b47b20cf85d38d7547d09d6 100644
+--- a/apps/web/src/components/settings/settingsSearch.ts
++++ b/apps/web/src/components/settings/settingsSearch.ts
+@@ -31,6 +31,7 @@ export type SettingsPath =
+   | "/settings/snap-shot"
+   | "/settings/providers"
+   | "/settings/tools"
++  | "/settings/skills"
+   | "/settings/threads"
+   | "/settings/browser"
+   | "/settings/devices"
+@@ -118,6 +119,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
+   "/settings/devices": msg("Devices"),
+   "/settings/scheduled-tasks": msg("Scheduled tasks"),
+   "/settings/tools": msg("Tools"),
++  "/settings/skills": msg("Skills"),
+   "/settings/source-control": msg("Source control & issues"),
+   "/settings/worktrees": msg("Worktrees"),
+   "/settings/connections": msg("Environments"),
+@@ -165,6 +167,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+     paths: [
+       "/settings/providers",
+       "/settings/tools",
++      "/settings/skills",
+       "/settings/threads",
+       "/settings/browser",
+       "/settings/devices",
+@@ -1384,6 +1387,18 @@ const SETTINGS_SEARCH_ITEMS = [
+       msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+     ],
+   },
++  {
++    id: "team-skills",
++    title: msg("Team skills"),
++    to: "/settings/skills",
++    searchTerms: [msg("add folder repo pull link shared claude codex agents")],
++  },
++  {
++    id: "personal-skills",
++    title: msg("Personal skills"),
++    to: "/settings/skills",
++    searchTerms: [msg("turn on off new project built in plugins claude codex agents")],
++  },
+   {
+     id: "agent-browser-access",
+     title: msg("Agent browser access"),
+@@ -1845,6 +1860,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
+   "/settings/secrets": null,
+   "/settings/scheduled-tasks": null,
+   "/settings/tools": null,
++  "/settings/skills": null,
+   "/settings/maintenance": null,
+   "/settings/labs": null,
+   "/settings/about": null,
+diff --git a/apps/web/src/routes/_chat.settings.skills.tsx b/apps/web/src/routes/_chat.settings.skills.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc0e68ac1909fa88656fb698743cc186b3c86fc7
+--- /dev/null
++++ b/apps/web/src/routes/_chat.settings.skills.tsx
+@@ -0,0 +1,4 @@
++import { createFileRoute } from "@tanstack/react-router";
++import { SkillsSettingsPanel } from "~/custom/features/skills";
++
++export const Route = createFileRoute("/_chat/settings/skills")({ component: SkillsSettingsPanel });
+diff --git a/apps/web/src/routes/_chat.settings.tsx b/apps/web/src/routes/_chat.settings.tsx
+index fcde31c4e9c81fb9eaff719dc65dff4791be7441..2b0b245db7afa80677b73db81fc699b49009ea5d 100644
+--- a/apps/web/src/routes/_chat.settings.tsx
++++ b/apps/web/src/routes/_chat.settings.tsx
+@@ -161,6 +161,7 @@ function SettingsContentLayout() {
+   const contentScopeKey =
+     pathname === "/settings/diagnostics" ||
+     pathname === "/settings/providers" ||
++    pathname === "/settings/skills" ||
+     pathname === "/settings/tools"
+       ? environment?.environmentId
+       : JSON.stringify(search);
+@@ -204,6 +205,7 @@ function SettingsRouteLayout() {
+       singleEnvironment={
+         pathname === "/settings/providers" ||
+         pathname === "/settings/secrets" ||
++        pathname === "/settings/skills" ||
+         pathname === "/settings/tools"
+       }
+       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
