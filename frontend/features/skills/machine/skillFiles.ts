@@ -234,5 +234,9 @@ export function headerValue(contents: string, key: string): string | undefined {
   // Without a `>` or `|`, a # after a space starts a comment.
   const found =
     /^[>|][+-]?\s+(.*)$/.exec(value) ?? /^(?:"(.*?)"|'(.*?)'|(.*?))(?:\s#.*)?$/.exec(value);
-  return found?.slice(1).find(Boolean);
+  const text = found?.slice(1).find(Boolean);
+  // Between quotes, YAML writes the same quote as \" or ''.
+  if (value.startsWith('"')) return text?.replaceAll('\\"', '"');
+  if (value.startsWith("'")) return text?.replaceAll("''", "'");
+  return text;
 }

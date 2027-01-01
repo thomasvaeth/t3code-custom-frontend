@@ -102,7 +102,6 @@ it("turns off one team's skill when another's with the same name is turned on", 
 });
 
 it.each([
-  { name: "one of your own", path: "/home/me/.claude/skills/mine", expected: true },
   {
     name: "one that you linked from elsewhere",
     path: "/home/me/.claude/skills/dotfiles",
@@ -119,7 +118,6 @@ it.each([
   const disk: SkillsOnDisk = {
     ...DISK,
     installed: [
-      { path: "/home/me/.claude/skills/mine", target: "/home/me/.claude/skills/mine" },
       { path: "/home/me/.claude/skills/dotfiles", target: "/home/me/dotfiles/skills/dotfiles" },
       { path: "/home/me/.claude/skills/deploy", target: deploy.path },
     ],

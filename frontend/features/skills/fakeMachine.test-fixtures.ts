@@ -23,7 +23,7 @@ import {
   type FakeThread,
   installFakeEnvironment,
 } from "../../../../test/fakeEnvironment";
-import { changeSkills } from "./machine/changeSkills";
+import { changeSkills, skillsChangedAt } from "./machine/changeSkills";
 import { skillsOnDisk } from "./machine/skillFiles";
 
 const HOME = "/home/me";
@@ -51,6 +51,8 @@ export function fakeMachine(
   skills: ReadonlyArray<string>,
   { threads = [] }: { readonly threads?: ReadonlyArray<FakeThread> } = {},
 ) {
+  // Or a change in an earlier test would restart agents in this one.
+  appAtomRegistry.set(skillsChangedAt(ENVIRONMENT_ID), 0);
   const stack = new DisposableStack();
   const folders = new Set(skills.map(fullPath));
   const links = new Map<string, string>();
@@ -61,7 +63,8 @@ export function fakeMachine(
   const slowFolders = new Set<string>();
   let settings = DEFAULT_SETTINGS;
   let savedSkills: string | undefined;
-  let exitCode = 0;
+  let terminalEnv: Record<string, string> = {};
+  let exitCode: number | null = null;
   let listings = 0;
 
   // What agents found goes into T3 Code's config, one snapshot for each agent and folder.
@@ -212,10 +215,13 @@ export function fakeMachine(
       }),
     [WS_METHODS.terminalOpen]: ({ env }: { readonly env: Record<string, string> }) =>
       Effect.sync(() => {
-        exitCode = link(env);
+        terminalEnv = env;
         return { updatedAt: now() };
       }),
-    [WS_METHODS.terminalWrite]: () => Effect.void,
+    [WS_METHODS.terminalWrite]: ({ data }: { readonly data: string }) =>
+      Effect.sync(() => {
+        exitCode = data === 'exec sh -c "$T3CODE_SKILLS_SCRIPT"\r' ? link(terminalEnv) : null;
+      }),
     [WS_METHODS.terminalObserve]: () =>
       Stream.sync(() => ({ type: "snapshot", snapshot: { status: "exited", exitCode } })),
     [WS_METHODS.terminalClose]: () => Effect.void,

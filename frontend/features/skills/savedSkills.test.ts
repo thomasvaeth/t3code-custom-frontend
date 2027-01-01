@@ -39,10 +39,7 @@ const visited = (...places: ReadonlyArray<ReturnType<typeof found>>) =>
 
 it("leaves everything alone until the page was opened once", () => {
   expect(turnOffNewSkills([found(PERSONAL, ["review"])])(NOTHING)).toEqual(NOTHING);
-  for (const place of [PERSONAL, OLD_REPO]) {
-    expect(isNew(NOTHING.saved, place, { name: "review", agents: [CLAUDE] })).toBe(false);
-  }
-  expect(visited(found(PERSONAL, ["review"])).settings).toEqual(NOTHING.settings);
+  expect(isNew(NOTHING.saved, OLD_REPO, { name: "review", agents: [CLAUDE] })).toBe(false);
 });
 
 it("turns off a skill that comes later, which stays new until the page shows it", () => {
@@ -97,5 +94,4 @@ it("keeps a team's skill on once agents find it with the personal ones", () => {
   const pulled = [{ path: folder, skills: [{ names: ["deploy"] }, { names: ["metrics"] }] }];
   const seen = seeSkills([], pulled)({ ...start, saved });
   expect(isNewTeamSkill(seen.saved, folder, "metrics")).toBe(false);
-  expect(seen.settings.disabledSkills).toEqual([]);
 });

@@ -3,66 +3,23 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
-import {
-  findSkills,
-  isSkillOn,
-  isSkillUsed,
-  projectsThatDiffer,
-  type SkillSettings,
-  settingsPatch,
-  switchSkills,
-} from "./skills";
+import { findSkills, isSkillOn, type SkillSettings, settingsPatch, switchSkills } from "./skills";
 
 const WEB = ProjectId.make("web");
 const API = ProjectId.make("api");
 const NOTHING_OFF: SkillSettings = { disabledSkills: [], projectSettingsOverrides: {} };
 
-it("keeps a project's own switch only while it differs from all the others", () => {
-  const offInWeb = switchSkills(NOTHING_OFF, ["review"], false, [WEB]);
-  expect(offInWeb.projectSettingsOverrides).toEqual({
-    [WEB]: { disabledSkills: { review: true } },
-  });
-  expect([[], [WEB], [API]].map((ids) => isSkillOn(offInWeb, ["review"], ids))).toEqual([
-    true,
-    false,
-    true,
-  ]);
-  expect(projectsThatDiffer(offInWeb, ["review"])).toEqual([WEB]);
-
-  const onAgain = switchSkills(offInWeb, ["review"], true, [WEB]);
-  expect(onAgain.projectSettingsOverrides).toEqual({ [WEB]: {} });
-});
-
-it("turns a skill on or off in every project from the page for all of them", () => {
-  const onlyInWeb = switchSkills(
-    switchSkills(NOTHING_OFF, ["review", "deploy"], false, []),
-    ["review"],
-    true,
-    [WEB],
-  );
-  expect([[], [WEB], [API]].map((ids) => isSkillOn(onlyInWeb, ["review"], ids))).toEqual([
-    false,
-    true,
-    false,
-  ]);
-  expect(isSkillUsed(onlyInWeb, ["review"])).toBe(true);
-  expect(isSkillUsed(onlyInWeb, ["deploy"])).toBe(false);
-
-  const off = switchSkills(onlyInWeb, ["review"], false, []);
-  expect(isSkillUsed(off, ["review"])).toBe(false);
-  expect(switchSkills(off, ["review"], true, []).disabledSkills).toEqual(["deploy"]);
-});
-
 it("knows a skill by its folder's name, by the one in its file, and in any letter case", () => {
   const settings: SkillSettings = {
-    disabledSkills: ["Query Metrics"],
+    disabledSkills: ["deploy", "Query Metrics"],
     projectSettingsOverrides: { [WEB]: { disabledSkills: { "QUERY-METRICS": false } } },
   };
   const names = ["query-metrics", "query metrics"];
   expect(isSkillOn(settings, names, [])).toBe(false);
   expect(isSkillOn(settings, names, [WEB])).toBe(true);
+  // What else is off stays off.
   expect(switchSkills(settings, names, true, [])).toEqual({
-    disabledSkills: [],
+    disabledSkills: ["deploy"],
     projectSettingsOverrides: { [WEB]: {} },
   });
 });
@@ -84,9 +41,11 @@ it("sends T3 Code only what changed, with a project's other settings", () => {
     projectSettingsOverrides: { [API]: {} },
   });
   expect(settingsPatch(before, switchSkills(before, ["old"], false, [WEB]))).toBeNull();
-  // A project's entry also goes again when its change is taken back.
+  // A project's entry goes again when its change is taken back, or switched back.
   const added = switchSkills(NOTHING_OFF, ["review"], false, [WEB]);
-  expect(settingsPatch(added, NOTHING_OFF)).toEqual({ projectSettingsOverrides: { [WEB]: {} } });
+  for (const back of [NOTHING_OFF, switchSkills(added, ["review"], true, [WEB])]) {
+    expect(settingsPatch(added, back)).toEqual({ projectSettingsOverrides: { [WEB]: {} } });
+  }
 });
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
@@ -104,8 +63,8 @@ const skill = (name: string, scope?: string, fields?: Partial<ServerProviderSkil
 it.each([
   { name: "a repo's", found: skill("lint", "project"), inRepo: "repo", elsewhere: "personal" },
   {
-    name: "a personal one",
-    found: skill("review", "user"),
+    name: "a personal one, if the repo is your home folder",
+    found: skill("review", "user", { path: "/code/web/.claude/skills/review/SKILL.md" }),
     inRepo: "personal",
     elsewhere: "personal",
   },

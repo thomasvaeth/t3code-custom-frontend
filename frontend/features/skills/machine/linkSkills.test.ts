@@ -188,16 +188,14 @@ it("puts one team's skill in the place of another's", () => {
 
 it("takes more than one variable of a terminal holds", () => {
   const home = makeHome();
-  const skills = Array.from({ length: 150 }, (_, index) =>
-    home.makeFolder(`acme/${"🛒".repeat(20)}/skill-${index}`),
-  );
+  // An emoji counts as two characters. In one of these, every cut would be in the middle of one.
+  const known = ["🛒".repeat(4_096), "🛒".repeat(4_096)];
+  const saved = { ...NOTHING_SAVED, folders: [{ path: home.path("acme/kit"), known }] };
 
-  expect(home.run({ add: skills })).toBe(0);
-  expect(home.list().map((links) => Object.keys(links).length)).toEqual([150, 150]);
+  expect(home.run({ saved })).toBe(0);
+  expect(home.saved()).toEqual(saved);
   // T3 Code turns down anything longer.
-  for (const value of Object.values(
-    linkScriptEnv({ links: { folders: [], teams: [], add: skills, remove: [] } })!,
-  )) {
+  for (const value of Object.values(linkScriptEnv({ saved })!)) {
     expect(value.length).toBeLessThanOrEqual(8_192);
   }
 });

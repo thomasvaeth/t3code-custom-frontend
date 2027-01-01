@@ -8,12 +8,16 @@ it.each([
     lines: ["description: Reads a diff: line by line"],
     expected: "Reads a diff: line by line",
   },
-  { name: "in quotes", lines: ['description: "Reads a diff"'], expected: "Reads a diff" },
   { name: "with a comment", lines: ["description: Reads a diff # ours"], expected: "Reads a diff" },
   {
-    name: "in quotes, with a comment",
-    lines: ['description: "Reads issue #12" # "ours"'],
-    expected: "Reads issue #12",
+    name: "in double quotes, with a comment",
+    lines: [String.raw`description: "Reads \"issue #12\"" # "ours"`],
+    expected: 'Reads "issue #12"',
+  },
+  {
+    name: "in single quotes",
+    lines: ["description: 'Doesn''t read the team''s issues'"],
+    expected: "Doesn't read the team's issues",
   },
   {
     name: "on several lines",

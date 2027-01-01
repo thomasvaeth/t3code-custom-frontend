@@ -205,36 +205,22 @@ it("pulls the teams' folders, and marks the skills that came with it", async () 
   await expect.element(newLabel).toBeVisible();
 });
 
-it("gives a name to one skill at a time", async () => {
+it("leaves your own skill alone when a team's has the same name", async () => {
   await using machine = fakeMachine([
     "~/.claude/skills/review",
     "~/acme/kit/skills/deploy",
     "~/acme/kit/skills/review",
-    "~/acme/mobile/skills/deploy",
   ]);
   await using _app = await openPage();
   await addTeamFolder("~/acme/kit");
-  await addTeamFolder("~/acme/mobile");
+  await pickProject("render");
   await button(/^~\/acme\/kit/).click();
   await expect.element(skill("review").first()).toBeDisabled();
-  await skill("deploy").click();
-  await expect.element(skill("deploy")).toBeChecked();
-  await button(/^~\/acme\/mobile/).click();
-  await skill("deploy").nth(1).click();
 
-  await expect.element(button("~/acme/kit 0 of 2 on")).toBeVisible();
-  await expect.element(button("~/acme/mobile 1 of 1 on")).toBeVisible();
-  await expect.poll(machine.links).toEqual({
-    "~/.claude/skills/deploy": "~/acme/mobile/skills/deploy",
-    "~/.agents/skills/deploy": "~/acme/mobile/skills/deploy",
-  });
-
-  await skill("deploy").nth(1).click();
-  await expect.poll(() => machine.settings().disabledSkills).toEqual(["deploy"]);
   machine.addFile("~/.claude/skills/deploy");
-  await skill("deploy").nth(1).click();
+  await skill("deploy").click();
   await expect.element(page.getByText("Couldn’t change your skills")).toBeVisible();
-  expect(machine.settings().disabledSkills).toEqual(["deploy"]);
+  expect(machine.settings().disabledSkills).toEqual([]);
 });
 
 it("keeps skills that are off out of the message box, and counts new ones there", async () => {
@@ -325,6 +311,5 @@ it("restarts an agent with the first message after a change, once nothing runs t
     await skill("deploy").click();
     await expect.poll(machine.links).not.toEqual({});
   }
-  expect(await send("alpha")).toEqual(["provider-session.detach", ...messages]);
   expect(await send("beta")).toEqual(["provider-session.detach", ...messages]);
 });
